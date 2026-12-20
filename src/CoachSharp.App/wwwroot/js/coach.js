@@ -5,7 +5,7 @@ const COACH_METRIC_DOCS = {
     def: "Offline match rating built from demo events. Combines KAST, ADR, KPR, DPR, and round-swing impact (opening wins/losses, trade kills, clutch wins, and flash assists) so entry and clutch plays count more than low-impact exit kills.",
     formula: "0.0073×KAST + 0.3591×KPR − 0.5329×DPR + 0.2372×SwingImpact + 0.0032×ADR + 0.1587",
     tips: [
-      "Avoid preventable man-up and dry-peek deaths — DPR carries the steepest weight.",
+      "Avoid preventable man-up and dry-peek deaths. DPR carries the steepest weight.",
       "Trade teammates and convert opening advantages to push KAST above 72%.",
       "Opening picks, trade kills, and clutches lift SwingImpact far more than late exit frags.",
     ],
@@ -76,7 +76,7 @@ const COACH_METRIC_DOCS = {
     scale: "Target ≥ 78% stopped",
     def: "Share of burst-entry (bullets 1–3) and moving transition shots on precision firearms fired below the 34% accurate speed threshold (34 u/s scoped AWP, 51 u/s scoped AUG/SG, ~73–81 u/s rifles/pistols). Excludes run-and-gun SMGs, shotguns, and stationary spray tails.",
     tips: [
-      "Tap the opposite strafe key before clicking bullet 1 — stationary crouch-spray tails no longer mask a moving entry shot.",
+      "Tap the opposite strafe key before clicking bullet 1. Stationary crouch-spray tails no longer mask a moving entry shot.",
       "When holding or peeking with a scoped AWP, come to a complete stop (<34 u/s) before firing.",
     ],
     getVal: (t) => t.counter_strafe_pct,
@@ -105,7 +105,7 @@ const COACH_METRIC_DOCS = {
     def: "Crouch-aware 3D angular distance (degrees) between your opening bullet and the head of the specific visible enemy you engaged (≤32° duel cone; excludes unspotted targets behind walls and rear ambushes).",
     tips: [
       "Pre-aim angles tightly at head elevation as you slice the corner (Yprac prefire style).",
-      "Check the Hit Regions pitch hint — if it reads low or high, recalibrate crosshair height off teammate heads.",
+      "Check the Hit Regions pitch hint. If it reads low or high, recalibrate crosshair height off teammate heads.",
     ],
     getVal: (t) => t.crosshair_err_deg,
     fmt: (v) => `${v.toFixed(1)}°`,

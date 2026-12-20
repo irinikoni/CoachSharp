@@ -1061,6 +1061,11 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
   opacity: 1;
   transform: translateX(2px);
 }
+:where(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent, #F59E0B);
+  outline-offset: 2px;
+}
+.table-wrap { overflow-x: auto; }
 
 /* Small utility */
 .view-empty-hint { padding: 24px 14px; text-align: center; color: var(--text-dim); font-size: 12px; }

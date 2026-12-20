@@ -312,7 +312,7 @@ internal sealed class CoachIpcHandler
         };
     }
 
-    private const string ClipperGitHubUrl = "https://github.com/paigedjj/cs2-clipper";
+    private const string ClipperGitHubUrl = "https://github.com/irinikoni/ClipSharp";
 
     private JsonObject OpenInClipperOrGitHub(JsonElement args)
     {

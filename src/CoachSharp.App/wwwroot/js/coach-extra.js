@@ -414,7 +414,7 @@ function renderCoachHeatmaps(r, wrap) {
       cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${curR}"
       fill="${col}" fill-opacity="${dimOp}"
       stroke="rgba(11,14,20,0.92)" stroke-width="${curSw}">
-      <title>${esc(`${lbl}${rTag} (${p.s === 3 ? "CT" : "T"})${wTag}${p.rs ? " — " + p.rs : ""}`)}</title>
+      <title>${esc(`${lbl}${rTag} (${p.s === 3 ? "CT" : "T"})${wTag}${p.rs ? ": " + p.rs : ""}`)}</title>
     </circle>`;
   }).join("");
 

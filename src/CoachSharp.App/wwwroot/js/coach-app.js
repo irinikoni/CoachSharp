@@ -557,7 +557,7 @@ async function openMatchDrawer(matchId) {
 
     const highlights = extractMatchHighlights(r.heatmap_points || [], detail.match_id);
     const clipperFound = Boolean(detail.clipper_exe_found);
-    const ghUrl = detail.clipper_github_url || "https://github.com/paigedjj/cs2-clipper";
+    const ghUrl = detail.clipper_github_url || "https://github.com/irinikoni/ClipSharp";
     const hlRowsHtml = highlights.length
       ? `<div class="drawer-hl-list">${highlights.map((h) => {
           const tag = h.kills >= 5 ? "ACE" : `${h.kills}K`;
@@ -661,9 +661,9 @@ function renderLiveFeed() {
     const utilDeaths = recent.filter((rd) => rd.died && (rd.issues || []).some((x) => /unused|nade|flash|smoke/i.test(x))).length;
     const reloadDeaths = recent.filter((rd) => rd.died && (rd.issues || []).some((x) => /reload/i.test(x))).length;
     const alerts = [];
-    if (lossStreak >= 3) alerts.push(`Loss streak (${lossStreak}R) — slow down, coordinate a default/eco reset.`);
-    if (utilDeaths >= 2) alerts.push(`${utilDeaths} of last ${recent.length} rounds died with unused util — throw early delay nades.`);
-    if (reloadDeaths >= 2) alerts.push(`${reloadDeaths} recent reload deaths — only reload behind hard cover.`);
+    if (lossStreak >= 3) alerts.push(`Loss streak (${lossStreak}R). Slow down and call a default or eco reset.`);
+    if (utilDeaths >= 2) alerts.push(`${utilDeaths} of last ${recent.length} rounds ended with unused util. Throw early delay nades.`);
+    if (reloadDeaths >= 2) alerts.push(`${reloadDeaths} recent reload deaths. Only reload behind cover.`);
     if (alerts.length) {
       tiltBanner.classList.remove("hidden");
       tiltBanner.innerHTML = `<strong>LIVE GUARD:</strong> ${esc(alerts.join(" · "))}`;
@@ -734,7 +734,7 @@ function applyOverlayState(st) {
   }
 
   const aiDet = $("ov-autoimport-detail");
-  if (aiDet) aiDet.textContent = st.clipper_detected ? `Paused — Clipper detected (${st.clipper_reason})` : aiLabel;
+  if (aiDet) aiDet.textContent = st.clipper_detected ? `Paused (ClipSharp detected: ${st.clipper_reason})` : aiLabel;
   const bkpDir = $("ov-backup-dir");
   if (bkpDir) bkpDir.textContent = st.backup_dir || "—";
   const gsiDet = $("ov-gsi-detail");
@@ -846,7 +846,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (res?.action === "launched") {
           toast(res.demo_found ? "Opened demo in ClipSharp." : "Launched ClipSharp.", 3200, "ok");
         } else {
-          toast("ClipSharp not installed — opened GitHub page.", 3200);
+          toast("ClipSharp is not installed. Opened GitHub page.", 3200);
         }
       }).catch((err) => toast(`Clipper error: ${err.message}`, 4000, "err"));
       return;

@@ -308,7 +308,7 @@ function renderCoachSpray() {
       <button class="spray-mode-btn" type="button" data-spray-mode="practice">2D Practice</button>
     </div>`;
   const commNote = idealRef?.community
-    ? `<div class="spray-community-note">Community-sourced CS2 recoil pattern for <strong>${esc(displayName)}</strong> — approximate path for muscle-memory drilling.</div>`
+    ? `<div class="spray-community-note">Community-sourced CS2 recoil pattern for <strong>${esc(displayName)}</strong>. Approximate path for muscle-memory practice.</div>`
     : "";
 
   wrap.innerHTML = `
@@ -600,7 +600,7 @@ function renderSprayPractice(wrap, r) {
     `<button class="spray-pill${distM === m ? " active" : ""}" type="button" data-spray-dist="${m}">${lbl}</button>`).join("");
 
   const commNote = pat.community
-    ? `<div class="spray-community-note">Community-sourced CS2 recoil pattern for <strong>${esc(pat.label)}</strong> — approximate path for muscle-memory drilling.</div>`
+    ? `<div class="spray-community-note">Community-sourced CS2 recoil pattern for <strong>${esc(pat.label)}</strong>. Approximate path for muscle-memory practice.</div>`
     : "";
 
   const ctxNote = state.sprayContextLabel
