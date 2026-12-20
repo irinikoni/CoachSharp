@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CoachSharp.App/CoachSharp.App.csproj" />
+    <Project Path="src/CoachSharp.Core/CoachSharp.Core.csproj" />
+  </Folder>
+</Solution>
