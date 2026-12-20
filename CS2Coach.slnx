@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CS2Coach.App/CS2Coach.App.csproj" />
+    <Project Path="src/CS2Coach.Core/CS2Coach.Core.csproj" />
+  </Folder>
+</Solution>
