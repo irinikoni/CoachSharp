@@ -1,0 +1,9 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CoachSharp.Avalonia.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <SimpleTheme />
+    <StyleInclude Source="avares://CoachSharp/Theme.axaml" />
+  </Application.Styles>
+</Application>
