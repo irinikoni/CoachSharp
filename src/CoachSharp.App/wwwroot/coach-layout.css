@@ -61,12 +61,33 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
-/* Mechanics unified tab: Spray top, Weapons + Aim/Benchmarks bottom */
+/* Hide empty #coach-body flex spacer when viewing Mechanics or Live */
+#main-scroll:has(#view-mechanics.active) #coach-body,
+#main-scroll:has(#view-live.active) #coach-body {
+  display: none !important;
+  flex: 0 0 0 !important;
+}
+
+/* Mechanics unified tab: snap flush to top, zero dead gap */
+#view-mechanics.active {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 12px;
+  padding-top: 4px;
+  margin-top: 0;
+  width: 100%;
+  min-width: 0;
+}
+#view-mechanics .coach-section-panel {
+  margin-top: 0;
+}
 .mech-bottom-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 0;
   align-items: start;
 }
 .mech-aim-grid {
@@ -1156,8 +1177,12 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
 }
 .spray-practice-canvas {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
+  max-width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   cursor: crosshair;
 }
 .spray-practice-overlay {
@@ -1502,10 +1527,13 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
 .practice-stat-pill.is-warn { border-color: var(--accent-bd, rgba(245, 158, 11, 0.35)); color: var(--accent-hi, #FBBF24); background: var(--accent-bg, rgba(245, 158, 11, 0.12)); }
 .practice-arena-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 390px);
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 24vw, 360px);
   gap: 12px;
-  align-items: stretch;
+  align-items: start;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
 }
 @media (max-width: 960px) {
   .practice-arena-grid { grid-template-columns: 1fr; }
@@ -1514,9 +1542,10 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   min-width: 0;
-  min-height: clamp(260px, 46vh, 540px);
+  max-width: 100%;
+  height: clamp(320px, 52vh, 560px);
   background: var(--bg-canvas);
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
