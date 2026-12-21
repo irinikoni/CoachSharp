@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -6,8 +7,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CoachSharp.App;
+using CoachSharp.Core.Config;
 using CoachSharp.Core.Data;
+using CoachSharp.Core.Demos;
 using CoachSharp.Core.Steam;
+using CoachSharp.Core.Suite;
+using CoachSharp.Core.Win32;
+using Microsoft.Data.Sqlite;
 
 namespace CoachSharp.App;
 
@@ -25,19 +31,51 @@ internal sealed class CoachCompanionWindow : IDisposable
     private const int WM_DESTROY = 0x0002;
     private const int WM_SIZE = 0x0005;
     private const int WM_CLOSE = 0x0010;
+    private const int WM_SHOWWINDOW = 0x0018;
     private const int WM_GETMINMAXINFO = 0x0024;
     private const int WM_NCCALCSIZE = 0x0083;
     private const int WM_NCACTIVATE = 0x0086;
     private const int WM_NCLBUTTONDOWN = 0x00A1;
+    private const int WM_DPICHANGED = 0x02E0;
+    private const int WM_HOTKEY = 0x0312;
+    private const uint MONITOR_DEFAULTTOPRIMARY = 0x00000001;
+    private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+    private const int MDT_EFFECTIVE_DPI = 0;
+    private const int WM_LBUTTONUP = 0x0202;
+    private const int WM_LBUTTONDBLCLK = 0x0203;
+    private const int WM_RBUTTONUP = 0x0205;
+    private const int WM_NULL = 0x0000;
     private const int WM_APP_DISPATCH = 0x8001;
+    private const int WM_APP_TRAY = 0x8004;
     private const int HTCAPTION = 2;
     private const int HTTOP = 12;
     private const int HTTOPLEFT = 13;
     private const int HTTOPRIGHT = 14;
+    private const int SW_HIDE = 0;
     private const int SW_SHOW = 5;
     private const int SW_MINIMIZE = 6;
     private const int SW_MAXIMIZE = 3;
     private const int SW_RESTORE = 9;
+    private const uint NIM_ADD = 0x00000000;
+    private const uint NIM_DELETE = 0x00000002;
+    private const uint NIF_MESSAGE = 0x00000001;
+    private const uint NIF_ICON = 0x00000002;
+    private const uint NIF_TIP = 0x00000004;
+    private const uint MF_STRING = 0x00000000;
+    private const uint MF_GRAYED = 0x00000001;
+    private const uint MF_CHECKED = 0x00000008;
+    private const uint MF_SEPARATOR = 0x00000800;
+    private const uint TPM_RIGHTBUTTON = 0x0002;
+    private const uint TPM_RETURNCMD = 0x0100;
+    private const uint TPM_NONOTIFY = 0x0080;
+    private const uint IDM_TRAY_OPEN = 1001;
+    private const uint IDM_TRAY_OVERLAY = 1002;
+    private const uint IDM_TRAY_AUTOIMPORT = 1003;
+    private const uint IDM_TRAY_QUIT = 1004;
+    private const int HOTKEY_ID_OVERLAY = 1;
+    private const int IDI_APPLICATION = 32512;
+    private const uint IMAGE_ICON = 1;
+    private const uint LR_LOADFROMFILE = 0x0010;
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOZORDER = 0x0004;
@@ -76,8 +114,31 @@ internal sealed class CoachCompanionWindow : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public POINT pt; }
     [StructLayout(LayoutKind.Sequential)] private struct MINMAXINFO { public POINT ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize; }
     [StructLayout(LayoutKind.Sequential)] private struct NCCALCSIZE_PARAMS { public RECT rgrc0, rgrc1, rgrc2; public IntPtr lppos; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public uint cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private unsafe struct NOTIFYICONDATAW
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+        public fixed char szTip[128];
+        public uint dwState;
+        public uint dwStateMask;
+        public fixed char szInfo[256];
+        public uint uTimeoutOrVersion;
+        public fixed char szInfoTitle[64];
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hBalloonIcon;
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandleW(string? name);
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool K32EmptyWorkingSet(IntPtr hProcess);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern ushort RegisterClassExW(ref WNDCLASSEXW wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowExW(uint exStyle, string cls, string title, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
@@ -90,6 +151,7 @@ internal sealed class CoachCompanionWindow : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr SendMessageW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hwnd);
@@ -98,6 +160,22 @@ internal sealed class CoachCompanionWindow : IDisposable
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO lpmi);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+    [DllImport("user32.dll")] private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyIcon(IntPtr hIcon);
+    [DllImport("user32.dll")] private static extern IntPtr CreatePopupMenu();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool AppendMenuW(IntPtr hMenu, uint uFlags, UIntPtr uIDNewItem, string? lpNewItem);
+    [DllImport("user32.dll")] private static extern uint TrackPopupMenuEx(IntPtr hMenu, uint uFlags, int x, int y, IntPtr hWnd, IntPtr lptpm);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyMenu(IntPtr hMenu);
+    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool Shell_NotifyIconW(uint dwMessage, ref NOTIFYICONDATAW lpData);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern uint ExtractIconExW(string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
 
     private readonly ConcurrentQueue<Action> _uiQueue = new();
@@ -111,12 +189,37 @@ internal sealed class CoachCompanionWindow : IDisposable
     private readonly CoachIpcHandler _ipc;
     private readonly object _liveGate = new();
     private readonly List<CoachLiveRoundDto> _liveRounds = new();
+    private readonly Queue<SuiteActionDto> _pendingSuiteActions = new();
+    private readonly object _suiteGate = new();
+    private readonly object _hotkeyGate = new();
+    private readonly object _tipCacheGate = new();
+    private string? _cachedTipKey;
+    private string? _cachedTipValue;
+    private bool _hasCachedTip;
+    private int _tipCacheVersion;
+    private EventWaitHandle? _actionReadyEvent;
+    private RegisteredWaitHandle? _actionReadyWaitHandle;
+    private EventWaitHandle? _ledgerUpdatedEvent;
+    private RegisteredWaitHandle? _ledgerUpdatedWaitHandle;
+    private bool _webViewReadyForSuite;
     private IntPtr _hwnd;
+    private IntPtr _iconLarge;
+    private IntPtr _iconSmall;
+    private bool _ownsLargeIcon;
+    private bool _ownsSmallIcon;
+    private bool _trayAdded;
+    private bool _hiddenToTray;
+    private bool _hotkeyRegistered;
+    private string _hotkeyStatus = "disabled";
+    private string _hotkeyText = "Ctrl+Alt+O";
+    private double _dpiScale = 1.0;
     private bool _disposed;
 
-    public CoachCompanionWindow()
+    public CoachCompanionWindow(SuiteActionDto? initialAction = null)
     {
         _instance = this;
+        if (initialAction != null)
+            _pendingSuiteActions.Enqueue(initialAction);
         _settings = CoachPaths.LoadSettings();
         _ledger = new MatchLedgerStore(CoachPaths.GetSharedLedgerDbPath());
         _overlay.SetCorner(_settings.OverlayCorner);
@@ -127,6 +230,7 @@ internal sealed class CoachCompanionWindow : IDisposable
             CoachIpcHandler.FindLiveCsgoDir,
             fileName =>
             {
+                InvalidateFreezetimeTipCache();
                 var evt = new JsonObject { ["type"] = "evt", ["name"] = "demo.imported", ["file"] = fileName };
                 PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
             });
@@ -145,15 +249,33 @@ internal sealed class CoachCompanionWindow : IDisposable
                 var evt = new JsonObject { ["type"] = "evt", ["name"] = "scan.progress", ["done"] = done, ["total"] = total };
                 PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
             },
-            GetLiveRoundsSnapshot);
+            GetLiveRoundsSnapshot,
+            GetHotkeyState,
+            () => PostUi(_overlay.HideFreezetimeTip),
+            InvalidateFreezetimeTipCache,
+            advice => PostUi(() => _overlay.ShowBuyAdvice(advice)),
+            summary => PostUi(() => _overlay.ShowPostDeath(summary)),
+            () => _overlay.GetDisplaySnapshot(),
+            () => PostUi(RefreshActiveBuyAdviceOverlay));
 
+        _roundCoach.FreezetimeTipProvider = (map, team) =>
+            _settings.OverlayEnabled && _settings.FreezetimeTipEnabled
+                ? GetCachedFreezetimeTip(map, team)
+                : null;
         _gsi.PayloadReceived += _roundCoach.ProcessPayload;
         _roundCoach.RoundEnded += OnRoundEnded;
         _roundCoach.RoundStarted += OnRoundStarted;
+        _roundCoach.FreezetimeEntered += OnFreezetimeEntered;
+        _roundCoach.FreezetimeEnded += OnFreezetimeEnded;
+        _roundCoach.BuyAdviceUpdated += OnBuyAdviceUpdated;
+        _roundCoach.PlayerDied += OnPlayerDied;
     }
 
     public unsafe int Run()
     {
+        var wwwDir = ExtractWwwroot();
+        LoadAppIcons(wwwDir);
+
         var hInst = GetModuleHandleW(null);
         fixed (char* pClass = WindowClassName)
         {
@@ -162,16 +284,35 @@ internal sealed class CoachCompanionWindow : IDisposable
                 cbSize = (uint)sizeof(WNDCLASSEXW),
                 lpfnWndProc = &WndProc,
                 hInstance = hInst,
+                hIcon = _iconLarge,
+                hIconSm = _iconSmall,
                 lpszClassName = pClass,
             };
             RegisterClassExW(ref wc);
         }
 
-        int x = _settings.WinX ?? 120;
-        int y = _settings.WinY ?? 90;
-        int w = Math.Max(900, _settings.WinW);
-        int h = Math.Max(600, _settings.WinH);
-        _hwnd = CreateWindowExW(0, WindowClassName, "CoachSharp — Companion", WS_OVERLAPPEDWINDOW, x, y, w, h, IntPtr.Zero, IntPtr.Zero, hInst, IntPtr.Zero);
+        var (workArea, initialScale) = QueryTargetMonitorWorkAndScale(IntPtr.Zero, _settings.WinX, _settings.WinY);
+        _dpiScale = initialScale;
+        var initialBounds = OverlaySafeZone.ClampCompanionBounds(
+            _settings.WinX,
+            _settings.WinY,
+            Math.Max(760, _settings.WinW),
+            Math.Max(540, _settings.WinH),
+            workArea,
+            initialScale);
+        _hwnd = CreateWindowExW(
+            0,
+            WindowClassName,
+            "CoachSharp — Companion",
+            WS_OVERLAPPEDWINDOW,
+            initialBounds.Left,
+            initialBounds.Top,
+            initialBounds.Width,
+            initialBounds.Height,
+            IntPtr.Zero,
+            IntPtr.Zero,
+            hInst,
+            IntPtr.Zero);
 
         if (_hwnd != IntPtr.Zero)
         {
@@ -185,16 +326,20 @@ internal sealed class CoachCompanionWindow : IDisposable
             int cap = 0x00201916;
             _ = DwmSetWindowAttribute(_hwnd, DWMWA_CAPTION_COLOR, ref cap, sizeof(int));
             SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            AddTrayIcon();
+            RegisterOverlayHotkey();
             ShowWindow(_hwnd, SW_SHOW);
         }
 
         ApplyGsiSettings();
         _watcher.Start();
+        SuiteBridge.WritePointer();
+        StartSuiteEventListeners();
 
-        var wwwDir = ExtractWwwroot();
         var userData = Path.Combine(CoachPaths.GetCoachDataDir(), "webview2");
         _webView.Initialize(_hwnd, userData, OnWebMessage, () =>
         {
+            _webViewReadyForSuite = false;
             _webView.ConfigureSettings(allowDevToolsAndMenus: false);
             _webView.SetVirtualHostNameToFolderMapping(AppHost, wwwDir);
             _webView.Navigate($"https://{AppHost}/index.html");
@@ -302,6 +447,209 @@ internal sealed class CoachCompanionWindow : IDisposable
         PostUi(_overlay.Hide);
     }
 
+    private void OnFreezetimeEntered(string map, string team)
+    {
+        // Freezetime overlay rendering is routed exclusively through BuyAdviceUpdated -> _overlay.ShowBuyAdvice
+        // so historical tips embed inside the live buy-phase card without clobbering it.
+    }
+
+    private void OnFreezetimeEnded()
+    {
+        PostUi(_overlay.HideBuyAdvice);
+    }
+
+    private void OnBuyAdviceUpdated(GsiBuyPhaseAdvice advice)
+    {
+        var effective = _settings.FreezetimeTipEnabled
+            ? advice
+            : advice with { HistoricalTip = null };
+
+        var dto = new CoachLiveBuyDto(
+            Round: effective.Round,
+            Map: effective.MapName,
+            Team: effective.Team,
+            IsPistolRound: effective.IsPistolRound,
+            StartWealth: effective.StartWealth,
+            CurrentMoney: effective.CurrentMoney,
+            EquipValue: effective.EquipValue,
+            TargetSpend: effective.TargetSpend,
+            ReserveFloor: effective.ReserveFloor,
+            LossStreak: effective.LossStreak,
+            NextLossBonus: effective.NextLossBonus,
+            BuyCall: effective.BuyCall,
+            Severity: effective.Severity,
+            ActionHeadline: effective.ActionHeadline,
+            Checklist: effective.Checklist.ToList(),
+            HistoricalTip: effective.HistoricalTip);
+
+        var evt = new JsonObject
+        {
+            ["type"] = "evt",
+            ["name"] = "gsi.buy",
+            ["buy"] = JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachLiveBuyDto),
+        };
+        PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
+
+        if (!_settings.OverlayEnabled) return;
+        PostUi(() => _overlay.ShowBuyAdvice(effective));
+    }
+
+    private void RefreshActiveBuyAdviceOverlay()
+    {
+        if (!_settings.OverlayEnabled) return;
+        var cur = _roundCoach.CurrentBuyAdvice;
+        if (cur == null) return;
+        var effective = cur with
+        {
+            HistoricalTip = _settings.FreezetimeTipEnabled ? _roundCoach.ActiveFreezetimeTip : null,
+        };
+        _overlay.ShowBuyAdvice(effective);
+    }
+
+    private void OnPlayerDied(GsiPostDeathSummary summary)
+    {
+        var dto = new CoachLiveDeathDto(
+            Round: summary.Round,
+            Map: summary.MapName,
+            Team: summary.Team,
+            Kills: summary.Kills,
+            Damage: summary.Damage,
+            Money: summary.Money,
+            LossStreak: summary.LossStreak,
+            NextLossBonus: summary.NextLossBonus,
+            ProjectedNextCash: summary.ProjectedNextCash,
+            NextBuyForecast: summary.NextBuyForecast,
+            Severity: summary.Severity,
+            Headline: summary.Headline,
+            Issues: summary.Issues.ToList(),
+            Tip: summary.Tip);
+
+        var evt = new JsonObject
+        {
+            ["type"] = "evt",
+            ["name"] = "gsi.death",
+            ["death"] = JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachLiveDeathDto),
+        };
+        PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
+
+        if (!_settings.OverlayEnabled) return;
+        PostUi(() => _overlay.ShowPostDeath(summary));
+    }
+
+    private string? GetCachedFreezetimeTip(string map, string team)
+    {
+        var normMap = map.Trim().ToLowerInvariant();
+        var normTeam = team.Trim().ToUpperInvariant();
+        if (normMap.Length == 0 || normTeam is not ("CT" or "T")) return null;
+        var key = $"{normMap}|{normTeam}";
+
+        int version;
+        lock (_tipCacheGate)
+        {
+            if (_hasCachedTip && string.Equals(_cachedTipKey, key, StringComparison.Ordinal))
+                return _cachedTipValue;
+            version = _tipCacheVersion;
+        }
+
+        var tip = ReadFreezetimeTipFromDb(normMap, normTeam);
+        lock (_tipCacheGate)
+        {
+            if (_tipCacheVersion == version)
+            {
+                _cachedTipKey = key;
+                _cachedTipValue = tip;
+                _hasCachedTip = true;
+            }
+        }
+        return tip;
+    }
+
+    private void InvalidateFreezetimeTipCache()
+    {
+        lock (_tipCacheGate)
+        {
+            _tipCacheVersion++;
+            _cachedTipKey = null;
+            _cachedTipValue = null;
+            _hasCachedTip = false;
+        }
+    }
+
+    private static string? ReadFreezetimeTipFromDb(string normMap, string normTeam)
+    {
+        var dbPath = CoachPaths.GetSharedLedgerDbPath();
+        if (!File.Exists(dbPath)) return null;
+        try
+        {
+            var connStr = new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Mode = SqliteOpenMode.ReadOnly,
+            }.ToString();
+            using var conn = new SqliteConnection(connStr);
+            conn.Open();
+            using (var pragma = conn.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA busy_timeout=5000;";
+                pragma.ExecuteNonQuery();
+            }
+
+            var players = new List<(ulong Sid, int Count)>();
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT steamid64, COUNT(*) AS cnt FROM player_match_stats GROUP BY steamid64 ORDER BY cnt DESC;";
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    if (ulong.TryParse(rd.GetString(0), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sid))
+                        players.Add((sid, rd.GetInt32(1)));
+                }
+            }
+            if (players.Count == 0) return null;
+
+            ulong targetSid = 0;
+            try
+            {
+                var localSids = SteamEnvironment.DetectSteamAccounts(SteamEnvironment.FindSteamPath())
+                    .Select(a => a.SteamId64)
+                    .ToHashSet();
+                targetSid = players.FirstOrDefault(p => localSids.Contains(p.Sid)).Sid;
+            }
+            catch { }
+            if (targetSid == 0) targetSid = players[0].Sid;
+
+            var matches = new List<PlayerMatchStats>();
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = """
+                    SELECT stats_json FROM player_match_stats
+                    WHERE steamid64 = $sid AND LOWER(map) = LOWER($map)
+                    ORDER BY played_at_utc DESC, match_id DESC
+                    LIMIT 50;
+                    """;
+                cmd.Parameters.AddWithValue("$sid", targetSid.ToString(CultureInfo.InvariantCulture));
+                cmd.Parameters.AddWithValue("$map", normMap);
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read())
+                {
+                    try
+                    {
+                        var s = JsonSerializer.Deserialize(rd.GetString(0), CoreJsonContext.Default.PlayerMatchStats);
+                        if (s != null) matches.Add(s);
+                    }
+                    catch { }
+                }
+            }
+
+            return FreezetimeTipBuilder.Build(matches, normMap, normTeam);
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Warn($"Freezetime tip read skipped: {ex.Message}");
+            return null;
+        }
+    }
+
     private void OnWebMessage(string sourceUrl, string rawJson, string[] additionalPaths)
     {
         if (string.IsNullOrEmpty(sourceUrl) ||
@@ -324,6 +672,11 @@ internal sealed class CoachCompanionWindow : IDisposable
                     HandleWindowCommand(method);
                     result = new JsonObject { ["ok"] = true };
                 }
+                else if (string.Equals(method, "coach.suite.ready", StringComparison.Ordinal))
+                {
+                    PostUi(OnWebViewSuiteReady);
+                    result = new JsonObject { ["ok"] = true };
+                }
                 else
                 {
                     result = await _ipc.HandleAsync(method, args).ConfigureAwait(false);
@@ -338,6 +691,323 @@ internal sealed class CoachCompanionWindow : IDisposable
                 PostUi(() => _webView.PostWebMessageAsJson(resp.ToJsonString()));
             }
         });
+    }
+
+    private void StartSuiteEventListeners()
+    {
+        try
+        {
+            _actionReadyEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SuiteProtocol.CoachActionReadyEventName);
+            _actionReadyWaitHandle = ThreadPool.RegisterWaitForSingleObject(
+                _actionReadyEvent,
+                static (state, _) =>
+                {
+                    var win = (CoachCompanionWindow)state!;
+                    if (!win._disposed && win._hwnd != IntPtr.Zero)
+                        win.PostUi(win.OnActionReadySignaled);
+                },
+                this,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Warn($"ActionReady listener unavailable: {ex.Message}");
+        }
+
+        try
+        {
+            _ledgerUpdatedEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SuiteProtocol.LedgerUpdatedEventName);
+            _ledgerUpdatedWaitHandle = ThreadPool.RegisterWaitForSingleObject(
+                _ledgerUpdatedEvent,
+                static (state, _) =>
+                {
+                    var win = (CoachCompanionWindow)state!;
+                    if (!win._disposed && win._hwnd != IntPtr.Zero)
+                        win.PostUi(win.OnLedgerUpdatedSignaled);
+                },
+                this,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Warn($"LedgerUpdated listener unavailable: {ex.Message}");
+        }
+    }
+
+    private (string Status, string Text) GetHotkeyState()
+    {
+        lock (_hotkeyGate) return (_hotkeyStatus, _hotkeyText);
+    }
+
+    private void SetHotkeyState(string status, string text)
+    {
+        lock (_hotkeyGate)
+        {
+            _hotkeyStatus = status;
+            _hotkeyText = text;
+        }
+    }
+
+    private void LoadAppIcons(string wwwDir)
+    {
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath) && ExtractIconExW(exePath, 0, out var lg, out var sm, 1) > 0)
+            {
+                if (lg != IntPtr.Zero) { _iconLarge = lg; _ownsLargeIcon = true; }
+                if (sm != IntPtr.Zero) { _iconSmall = sm; _ownsSmallIcon = true; }
+            }
+        }
+        catch { }
+
+        if (_iconSmall == IntPtr.Zero)
+        {
+            try
+            {
+                var icoPath = Path.Combine(wwwDir, "favicon.ico");
+                if (File.Exists(icoPath))
+                {
+                    var loaded = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+                    if (loaded != IntPtr.Zero) { _iconSmall = loaded; _ownsSmallIcon = true; }
+                }
+            }
+            catch { }
+        }
+
+        if (_iconLarge == IntPtr.Zero)
+            _iconLarge = LoadIconW(IntPtr.Zero, new IntPtr(IDI_APPLICATION));
+        if (_iconSmall == IntPtr.Zero)
+            _iconSmall = _iconLarge;
+    }
+
+    private unsafe void AddTrayIcon()
+    {
+        if (_trayAdded || _hwnd == IntPtr.Zero) return;
+        try
+        {
+            var nid = new NOTIFYICONDATAW
+            {
+                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
+                hWnd = _hwnd,
+                uID = 1,
+                uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
+                uCallbackMessage = WM_APP_TRAY,
+                hIcon = _iconSmall,
+            };
+            CopyFixed("CoachSharp", nid.szTip, 128);
+            _trayAdded = Shell_NotifyIconW(NIM_ADD, ref nid);
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Warn($"Tray icon init failed: {ex.Message}");
+        }
+    }
+
+    private void RemoveTrayIcon()
+    {
+        if (!_trayAdded) return;
+        try
+        {
+            var nid = new NOTIFYICONDATAW { cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(), hWnd = _hwnd, uID = 1 };
+            Shell_NotifyIconW(NIM_DELETE, ref nid);
+        }
+        catch { }
+        _trayAdded = false;
+    }
+
+    private static unsafe void CopyFixed(string src, char* dst, int maxChars)
+    {
+        int n = Math.Min(src.Length, maxChars - 1);
+        for (int i = 0; i < n; i++) dst[i] = src[i];
+        dst[n] = '\0';
+    }
+
+    private void RegisterOverlayHotkey()
+    {
+        UnregisterOverlayHotkey();
+        var raw = (_settings.OverlayHotkey ?? "").Trim();
+        if (raw.Length == 0)
+        {
+            SetHotkeyState("disabled", "");
+            return;
+        }
+        if (!HotkeyParser.TryParse(raw, out uint mods, out uint vk))
+        {
+            SetHotkeyState("invalid", raw);
+            SafeLog.Warn($"Invalid overlay hotkey: {raw}");
+            return;
+        }
+        if (_hwnd == IntPtr.Zero)
+        {
+            SetHotkeyState("disabled", raw);
+            return;
+        }
+        try
+        {
+            if (RegisterHotKey(_hwnd, HOTKEY_ID_OVERLAY, mods | HotkeyParser.MOD_NOREPEAT, vk))
+            {
+                _hotkeyRegistered = true;
+                SetHotkeyState("active", raw);
+            }
+            else
+            {
+                int err = Marshal.GetLastWin32Error();
+                SetHotkeyState("conflict", raw);
+                SafeLog.Warn($"Overlay hotkey '{raw}' already in use (Win32 {err}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            SetHotkeyState("conflict", raw);
+            SafeLog.Warn($"Overlay hotkey '{raw}' failed: {ex.Message}");
+        }
+    }
+
+    private void UnregisterOverlayHotkey()
+    {
+        if (!_hotkeyRegistered || _hwnd == IntPtr.Zero) return;
+        try { UnregisterHotKey(_hwnd, HOTKEY_ID_OVERLAY); } catch { }
+        _hotkeyRegistered = false;
+    }
+
+    private void ToggleOverlayFromHost()
+    {
+        _settings.OverlayEnabled = !_settings.OverlayEnabled;
+        CoachPaths.SaveSettings(_settings);
+        if (!_settings.OverlayEnabled) _overlay.Hide();
+        if (!_hiddenToTray) NotifyOverlayStateChanged();
+    }
+
+    private void NotifyOverlayStateChanged()
+    {
+        if (!_webView.IsReady || _disposed) return;
+        var evt = new JsonObject { ["type"] = "evt", ["name"] = "overlay.state" };
+        _webView.PostWebMessageAsJson(evt.ToJsonString());
+    }
+
+    private void HideToTray()
+    {
+        if (_disposed || _hwnd == IntPtr.Zero) return;
+        SaveBounds();
+        _hiddenToTray = true;
+        ShowWindow(_hwnd, SW_HIDE);
+        _webView.SetLowMemoryUsage(true);
+        TrimWorkingSet();
+    }
+
+    private void ShowFromTray()
+    {
+        if (_disposed || _hwnd == IntPtr.Zero) return;
+        bool wasHidden = _hiddenToTray;
+        _hiddenToTray = false;
+        _webView.SetLowMemoryUsage(false);
+        ShowWindow(_hwnd, IsZoomed(_hwnd) ? SW_MAXIMIZE : (IsIconic(_hwnd) ? SW_RESTORE : SW_SHOW));
+        SetForegroundWindow(_hwnd);
+        ResizeWebView();
+        if (wasHidden) NotifyOverlayStateChanged();
+    }
+
+    private static void TrimWorkingSet()
+    {
+        try { _ = K32EmptyWorkingSet(GetCurrentProcess()); } catch { }
+    }
+
+    private void ShowTrayMenu()
+    {
+        if (_hwnd == IntPtr.Zero || _disposed) return;
+        try
+        {
+            var menu = CreatePopupMenu();
+            if (menu == IntPtr.Zero) return;
+            try
+            {
+                AppendMenuW(menu, MF_STRING, new UIntPtr(IDM_TRAY_OPEN), "Open CoachSharp");
+                var overlayLabel = _settings.OverlayEnabled ? "Overlay: On" : "Overlay: Off";
+                AppendMenuW(menu, MF_STRING | (_settings.OverlayEnabled ? MF_CHECKED : 0u), new UIntPtr(IDM_TRAY_OVERLAY), overlayLabel);
+                var imp = _watcher.GetStatus();
+                var autoLabel = imp.ClipperDetected
+                    ? "Auto-import: Paused (ClipSharp)"
+                    : _settings.AutoImportEnabled
+                        ? "Auto-import: Active"
+                        : "Auto-import: Off";
+                AppendMenuW(menu, MF_STRING | MF_GRAYED, new UIntPtr(IDM_TRAY_AUTOIMPORT), autoLabel);
+                AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
+                AppendMenuW(menu, MF_STRING, new UIntPtr(IDM_TRAY_QUIT), "Quit");
+
+                GetCursorPos(out var pt);
+                SetForegroundWindow(_hwnd);
+                uint cmd = TrackPopupMenuEx(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, _hwnd, IntPtr.Zero);
+                PostMessageW(_hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
+                if (cmd == IDM_TRAY_OPEN) ShowFromTray();
+                else if (cmd == IDM_TRAY_OVERLAY) ToggleOverlayFromHost();
+                else if (cmd == IDM_TRAY_QUIT) PostMessageW(_hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            }
+            finally
+            {
+                DestroyMenu(menu);
+            }
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Warn($"Tray menu error: {ex.Message}");
+        }
+    }
+
+    private void OnActionReadySignaled()
+    {
+        if (_disposed || _hwnd == IntPtr.Zero) return;
+        ShowFromTray();
+        if (SuiteBridge.TryConsumePendingAction(out var action) && action != null)
+        {
+            lock (_suiteGate) _pendingSuiteActions.Enqueue(action);
+        }
+        FlushPendingSuiteActions();
+    }
+
+    private void OnLedgerUpdatedSignaled()
+    {
+        InvalidateFreezetimeTipCache();
+        if (_disposed || !_webViewReadyForSuite || !_webView.IsReady) return;
+        var evt = new JsonObject { ["type"] = "evt", ["name"] = "suite.ledger_updated" };
+        _webView.PostWebMessageAsJson(evt.ToJsonString());
+    }
+
+    private void OnWebViewSuiteReady()
+    {
+        if (_disposed) return;
+        _webViewReadyForSuite = true;
+        if (SuiteBridge.TryConsumePendingAction(out var action) && action != null)
+        {
+            lock (_suiteGate) _pendingSuiteActions.Enqueue(action);
+        }
+        FlushPendingSuiteActions();
+    }
+
+    private void FlushPendingSuiteActions()
+    {
+        if (!_webViewReadyForSuite || !_webView.IsReady) return;
+        while (true)
+        {
+            SuiteActionDto? action;
+            lock (_suiteGate)
+            {
+                if (_pendingSuiteActions.Count == 0) return;
+                action = _pendingSuiteActions.Dequeue();
+            }
+            if (action.Action == SuiteProtocol.OpenMatchAction && SuiteActionValidator.IsSafeMatchId(action.MatchId))
+            {
+                var evt = new JsonObject
+                {
+                    ["type"] = "evt",
+                    ["name"] = "suite.open_match",
+                    ["match_id"] = action.MatchId,
+                };
+                _webView.PostWebMessageAsJson(evt.ToJsonString());
+            }
+        }
     }
 
     private void PostUi(Action action)
@@ -362,6 +1032,9 @@ internal sealed class CoachCompanionWindow : IDisposable
             case "window.dragTopRight":
                 PostUi(() => BeginNonClient(HTTOPRIGHT));
                 break;
+            case "window.tray":
+                PostUi(HideToTray);
+                break;
             case "window.minimize":
                 PostUi(() => { if (_hwnd != IntPtr.Zero) ShowWindow(_hwnd, SW_MINIMIZE); });
                 break;
@@ -369,7 +1042,7 @@ internal sealed class CoachCompanionWindow : IDisposable
                 PostUi(() => { if (_hwnd != IntPtr.Zero) ShowWindow(_hwnd, IsZoomed(_hwnd) ? SW_RESTORE : SW_MAXIMIZE); });
                 break;
             case "window.close":
-                PostUi(() => { if (_hwnd != IntPtr.Zero) { SaveBounds(); DestroyWindow(_hwnd); } });
+                PostUi(() => { if (_hwnd != IntPtr.Zero) PostMessageW(_hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero); });
                 break;
         }
     }
@@ -397,6 +1070,44 @@ internal sealed class CoachCompanionWindow : IDisposable
         PostWindowState();
     }
 
+    private static (PixelRect WorkArea, double DpiScale) QueryTargetMonitorWorkAndScale(IntPtr hwnd, int? savedX, int? savedY)
+    {
+        IntPtr hMon = IntPtr.Zero;
+        if (hwnd != IntPtr.Zero)
+            hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        else if (savedX.HasValue && savedY.HasValue)
+            hMon = MonitorFromPoint(new POINT { x = savedX.Value, y = savedY.Value }, MONITOR_DEFAULTTONEAREST);
+        if (hMon == IntPtr.Zero)
+            hMon = MonitorFromPoint(default, MONITOR_DEFAULTTOPRIMARY);
+
+        double scale = 1.0;
+        if (hMon != IntPtr.Zero)
+        {
+            try
+            {
+                if (GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, out uint dpiX, out _) == 0 && dpiX is >= 48 and <= 480)
+                    scale = Math.Clamp(dpiX / 96.0, 1.0, 2.5);
+            }
+            catch { }
+
+            try
+            {
+                var mi = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+                if (GetMonitorInfoW(hMon, ref mi))
+                {
+                    var rc = (mi.rcWork.right > mi.rcWork.left && mi.rcWork.bottom > mi.rcWork.top) ? mi.rcWork : mi.rcMonitor;
+                    if (rc.right > rc.left && rc.bottom > rc.top)
+                        return (new PixelRect(rc.left, rc.top, rc.right, rc.bottom), scale);
+                }
+            }
+            catch { }
+        }
+
+        int sw = Math.Max(800, GetSystemMetrics(0));
+        int sh = Math.Max(600, GetSystemMetrics(1));
+        return (new PixelRect(0, 0, sw, sh), scale);
+    }
+
     private void SaveBounds()
     {
         if (_hwnd == IntPtr.Zero || IsZoomed(_hwnd) || IsIconic(_hwnd) || !GetWindowRect(_hwnd, out var rc)) return;
@@ -413,45 +1124,100 @@ internal sealed class CoachCompanionWindow : IDisposable
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
     private static unsafe IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
-        var self = _instance;
-        if (self == null) return DefWindowProcW(hwnd, msg, wParam, lParam);
-        switch (msg)
+        // Native callback boundary: escaping managed exceptions terminate the process under Native AOT.
+        try
         {
-            case WM_APP_DISPATCH:
-                while (self._uiQueue.TryDequeue(out var a))
+            var self = _instance;
+            if (self == null) return DefWindowProcW(hwnd, msg, wParam, lParam);
+            switch (msg)
+            {
+                case WM_APP_DISPATCH:
+                    while (self._uiQueue.TryDequeue(out var a))
+                    {
+                        try { a(); } catch (Exception ex) { SafeLog.Warn($"UI dispatch error: {ex.Message}"); }
+                    }
+                    return IntPtr.Zero;
+                case WM_NCCALCSIZE:
+                    if (wParam != IntPtr.Zero && lParam != IntPtr.Zero)
+                    {
+                        var ncp = (NCCALCSIZE_PARAMS*)lParam;
+                        int fx = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                        int fy = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                        ncp->rgrc0.left += fx;
+                        ncp->rgrc0.right -= fx;
+                        ncp->rgrc0.bottom -= fy;
+                        if (IsZoomed(hwnd))
+                            ncp->rgrc0.top += fy;
+                    }
+                    return IntPtr.Zero;
+                case WM_NCACTIVATE:
+                    return (IntPtr)1;
+                case WM_SIZE:
+                    self.ResizeWebView();
+                    return IntPtr.Zero;
+                case WM_GETMINMAXINFO:
                 {
-                    try { a(); } catch (Exception ex) { SafeLog.Warn($"UI dispatch error: {ex.Message}"); }
+                    var mmi = (MINMAXINFO*)lParam;
+                    var (workArea, dpiScale) = QueryTargetMonitorWorkAndScale(hwnd, null, null);
+                    double s = hwnd != IntPtr.Zero ? self._dpiScale : dpiScale;
+                    int minW = Math.Min((int)Math.Round(760 * s), Math.Max(480, workArea.Width - 24));
+                    int minH = Math.Min((int)Math.Round(540 * s), Math.Max(360, workArea.Height - 24));
+                    mmi->ptMinTrackSize = new POINT { x = Math.Min(minW, workArea.Width), y = Math.Min(minH, workArea.Height) };
+                    return IntPtr.Zero;
                 }
-                return IntPtr.Zero;
-            case WM_NCCALCSIZE:
-                if (wParam != IntPtr.Zero && lParam != IntPtr.Zero)
+                case WM_DPICHANGED:
                 {
-                    var ncp = (NCCALCSIZE_PARAMS*)lParam;
-                    int fx = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
-                    int fy = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
-                    ncp->rgrc0.left += fx;
-                    ncp->rgrc0.right -= fx;
-                    ncp->rgrc0.bottom -= fy;
-                    if (IsZoomed(hwnd))
-                        ncp->rgrc0.top += fy;
+                    uint newDpi = (uint)(wParam.ToInt64() & 0xFFFF);
+                    if (newDpi is >= 48 and <= 480)
+                        self._dpiScale = Math.Clamp(newDpi / 96.0, 1.0, 2.5);
+                    if (lParam != IntPtr.Zero)
+                    {
+                        var suggested = (RECT*)lParam;
+                        SetWindowPos(
+                            hwnd,
+                            IntPtr.Zero,
+                            suggested->left,
+                            suggested->top,
+                            Math.Max(1, suggested->right - suggested->left),
+                            Math.Max(1, suggested->bottom - suggested->top),
+                            SWP_NOZORDER | SWP_NOACTIVATE);
+                    }
+                    self.ResizeWebView();
+                    return IntPtr.Zero;
                 }
-                return IntPtr.Zero;
-            case WM_NCACTIVATE:
-                return (IntPtr)1;
-            case WM_SIZE:
-                self.ResizeWebView();
-                return IntPtr.Zero;
-            case WM_GETMINMAXINFO:
-                var mmi = (MINMAXINFO*)lParam;
-                mmi->ptMinTrackSize = new POINT { x = 760, y = 540 };
-                return IntPtr.Zero;
-            case WM_CLOSE:
-                self.SaveBounds();
-                DestroyWindow(hwnd);
-                return IntPtr.Zero;
-            case WM_DESTROY:
-                PostQuitMessage(0);
-                return IntPtr.Zero;
+                case WM_SHOWWINDOW:
+                    if (wParam != IntPtr.Zero && self._hiddenToTray)
+                    {
+                        self._hiddenToTray = false;
+                        self._webView.SetLowMemoryUsage(false);
+                        self.NotifyOverlayStateChanged();
+                    }
+                    break;
+                case WM_HOTKEY:
+                    if (wParam.ToInt32() == HOTKEY_ID_OVERLAY)
+                        self.ToggleOverlayFromHost();
+                    return IntPtr.Zero;
+                case WM_APP_TRAY:
+                    int trayMsg = (int)(lParam.ToInt64() & 0xFFFF);
+                    if (trayMsg is WM_LBUTTONUP or WM_LBUTTONDBLCLK)
+                        self.ShowFromTray();
+                    else if (trayMsg == WM_RBUTTONUP)
+                        self.ShowTrayMenu();
+                    return IntPtr.Zero;
+                case WM_CLOSE:
+                    self.SaveBounds();
+                    self.UnregisterOverlayHotkey();
+                    self.RemoveTrayIcon();
+                    DestroyWindow(hwnd);
+                    return IntPtr.Zero;
+                case WM_DESTROY:
+                    PostQuitMessage(0);
+                    return IntPtr.Zero;
+            }
+        }
+        catch (Exception ex)
+        {
+            SafeLog.Error($"WndProc exception for message 0x{msg:X4}", ex);
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
@@ -495,13 +1261,57 @@ internal sealed class CoachCompanionWindow : IDisposable
         return dstDir;
     }
 
+    private static void UnregisterAndDisposeWait(ref RegisteredWaitHandle? registration, ref EventWaitHandle? waitHandle)
+    {
+        var reg = Interlocked.Exchange(ref registration, null);
+        var evt = Interlocked.Exchange(ref waitHandle, null);
+        if (reg != null)
+        {
+            using var done = new ManualResetEvent(false);
+            try
+            {
+                if (reg.Unregister(done) && !done.WaitOne(TimeSpan.FromSeconds(1)))
+                    SafeLog.Warn("Wait handle callback did not drain within 1s during shutdown.");
+            }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex)
+            {
+                SafeLog.Warn($"Wait handle unregister failed: {ex.Message}");
+            }
+        }
+        try { evt?.Dispose(); } catch (ObjectDisposedException) { } catch { }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        UnregisterAndDisposeWait(ref _actionReadyWaitHandle, ref _actionReadyEvent);
+        UnregisterAndDisposeWait(ref _ledgerUpdatedWaitHandle, ref _ledgerUpdatedEvent);
+        UnregisterOverlayHotkey();
+        RemoveTrayIcon();
+        if (_ownsSmallIcon && _iconSmall != IntPtr.Zero)
+        {
+            try { DestroyIcon(_iconSmall); } catch { }
+            if (_iconLarge == _iconSmall) _ownsLargeIcon = false;
+            _iconSmall = IntPtr.Zero;
+            _ownsSmallIcon = false;
+        }
+        if (_ownsLargeIcon && _iconLarge != IntPtr.Zero)
+        {
+            try { DestroyIcon(_iconLarge); } catch { }
+            _iconLarge = IntPtr.Zero;
+            _ownsLargeIcon = false;
+        }
+        SuiteBridge.DeletePointerIfOwned();
         _gsi.PayloadReceived -= _roundCoach.ProcessPayload;
         _roundCoach.RoundEnded -= OnRoundEnded;
         _roundCoach.RoundStarted -= OnRoundStarted;
+        _roundCoach.FreezetimeEntered -= OnFreezetimeEntered;
+        _roundCoach.FreezetimeEnded -= OnFreezetimeEnded;
+        _roundCoach.BuyAdviceUpdated -= OnBuyAdviceUpdated;
+        _roundCoach.PlayerDied -= OnPlayerDied;
+        _roundCoach.FreezetimeTipProvider = null;
         _gsi.Dispose();
         _watcher.Dispose();
         _overlay.Dispose();

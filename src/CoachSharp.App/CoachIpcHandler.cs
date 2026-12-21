@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CoachSharp.Core.Config;
 using CoachSharp.Core.Data;
 using CoachSharp.Core.Demos;
 using CoachSharp.Core.Steam;
+using CoachSharp.Core.Suite;
 using CoachSharp.Core.Win32;
 
 namespace CoachSharp.App;
@@ -16,15 +18,26 @@ namespace CoachSharp.App;
 /// </summary>
 internal sealed class CoachIpcHandler
 {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowW(string? cls, string? title);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+
     private readonly MatchLedgerStore _ledger;
     private readonly CoachAppSettings _settings;
     private readonly Cs2GsiListener _gsi;
     private readonly Action<GsiRoundFeedback> _showOverlay;
+    private readonly Action<GsiBuyPhaseAdvice>? _showBuyOverlay;
+    private readonly Action<GsiPostDeathSummary>? _showDeathOverlay;
     private readonly Action _hideOverlay;
+    private readonly Action? _hideFreezetimeTip;
+    private readonly Action? _onFreezetimeTipToggled;
+    private readonly Action? _invalidateTipCache;
     private readonly Action<string> _setOverlayCorner;
     private readonly Action _reapplyGsi;
     private readonly Action<int, int>? _onScanProgress;
     private readonly Func<List<CoachLiveRoundDto>>? _getLiveRounds;
+    private readonly Func<(string Status, string Text)>? _getHotkeyState;
+    private readonly Func<OverlayDisplaySnapshot>? _getDisplayInfo;
     private readonly LocalDemoWatcherService _watcher;
     private int _scanBusy;
 
@@ -38,18 +51,32 @@ internal sealed class CoachIpcHandler
         Action<string> setOverlayCorner,
         Action reapplyGsi,
         Action<int, int>? onScanProgress = null,
-        Func<List<CoachLiveRoundDto>>? getLiveRounds = null)
+        Func<List<CoachLiveRoundDto>>? getLiveRounds = null,
+        Func<(string Status, string Text)>? getHotkeyState = null,
+        Action? hideFreezetimeTip = null,
+        Action? invalidateTipCache = null,
+        Action<GsiBuyPhaseAdvice>? showBuyOverlay = null,
+        Action<GsiPostDeathSummary>? showDeathOverlay = null,
+        Func<OverlayDisplaySnapshot>? getDisplayInfo = null,
+        Action? onFreezetimeTipToggled = null)
     {
         _ledger = ledger;
         _settings = settings;
         _gsi = gsi;
         _watcher = watcher;
         _showOverlay = showOverlay;
+        _showBuyOverlay = showBuyOverlay;
+        _showDeathOverlay = showDeathOverlay;
         _hideOverlay = hideOverlay;
         _setOverlayCorner = setOverlayCorner;
         _reapplyGsi = reapplyGsi;
         _onScanProgress = onScanProgress;
         _getLiveRounds = getLiveRounds;
+        _getHotkeyState = getHotkeyState;
+        _hideFreezetimeTip = hideFreezetimeTip;
+        _onFreezetimeTipToggled = onFreezetimeTipToggled;
+        _invalidateTipCache = invalidateTipCache;
+        _getDisplayInfo = getDisplayInfo;
     }
 
     internal async Task<JsonNode?> HandleAsync(string method, JsonElement args)
@@ -111,9 +138,71 @@ internal sealed class CoachIpcHandler
                     Tip: "Spend early delay util and reload only behind hard cover."));
                 return new JsonObject { ["ok"] = true };
 
+            case "coach.overlay.test_buy":
+                _showBuyOverlay?.Invoke(new GsiBuyPhaseAdvice(
+                    Round: 5,
+                    MapName: "de_mirage",
+                    Team: "CT",
+                    IsPistolRound: false,
+                    StartWealth: 4300,
+                    CurrentMoney: 1200,
+                    EquipValue: 3100,
+                    TargetSpend: 4300,
+                    ReserveFloor: 0,
+                    LossStreak: 1,
+                    NextLossBonus: 1900,
+                    BuyCall: "FULL BUY",
+                    Severity: "warn",
+                    ActionHeadline: "Buy Defuse Kit ($400) + Flash ($200)",
+                    Checklist:
+                    [
+                        "Armor: Kevlar+Helm",
+                        "Kit: Missing ($400)",
+                        "Util: 1 nade",
+                        "Next loss: +$1,900",
+                    ],
+                    HistoricalTip: _settings.FreezetimeTipEnabled
+                        ? "Mirage CT · Mid >30m (1K/5D): smoke first or play off-angle"
+                        : null));
+                return new JsonObject { ["ok"] = true };
+
+            case "coach.overlay.test_death":
+                _showDeathOverlay?.Invoke(new GsiPostDeathSummary(
+                    Round: 8,
+                    MapName: "de_inferno",
+                    Team: "CT",
+                    Kills: 1,
+                    Damage: 84,
+                    Money: 1850,
+                    LossStreak: 2,
+                    NextLossBonus: 2400,
+                    ProjectedNextCash: 4250,
+                    NextBuyForecast: "Full Buy next",
+                    Severity: "warn",
+                    Headline: "Left 1 nade unused (Smoke)",
+                    Issues:
+                    [
+                        "Left 1 nade unused (Smoke)",
+                        "Died without kit ($400) on CT gun round",
+                    ],
+                    Tip: "Throw early info/delay util before taking dry duels."));
+                return new JsonObject { ["ok"] = true };
+
             case "coach.overlay.hide":
                 _hideOverlay();
                 return new JsonObject { ["ok"] = true };
+
+            case "coach.freezetime_tip.toggle":
+                if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("enabled", out var ftEl))
+                    _settings.FreezetimeTipEnabled = ftEl.GetBoolean();
+                else
+                    _settings.FreezetimeTipEnabled = !_settings.FreezetimeTipEnabled;
+                CoachPaths.SaveSettings(_settings);
+                if (_onFreezetimeTipToggled != null)
+                    _onFreezetimeTipToggled();
+                else if (!_settings.FreezetimeTipEnabled)
+                    _hideFreezetimeTip?.Invoke();
+                return BuildOverlayState();
 
             case "coach.gsi.toggle":
                 if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("enabled", out var gEl))
@@ -138,6 +227,9 @@ internal sealed class CoachIpcHandler
 
             case "coach.clipper.open":
                 return OpenInClipperOrGitHub(args);
+
+            case "coach.death_clip":
+                return SendDeathClipToClipper(args);
 
             case "coach.mouse.config":
                 return ReadCs2MouseConfig(args);
@@ -165,6 +257,25 @@ internal sealed class CoachIpcHandler
                             File.Exists(Cs2GsiListener.GetConfigPath(csgoDir, Cs2GsiListener.CoachConfigFileName));
         var st = _gsi.GetStatus(cfgInstalled);
         var imp = _watcher.GetStatus();
+        var (hkStatus, hkText) = _getHotkeyState?.Invoke() ?? ("disabled", _settings.OverlayHotkey ?? "");
+        CoachDisplayInfoDto? displayDto = null;
+        if (_getDisplayInfo != null)
+        {
+            var snap = _getDisplayInfo();
+            displayDto = new CoachDisplayInfoDto(
+                MonitorWidth: snap.MonitorWidth,
+                MonitorHeight: snap.MonitorHeight,
+                DpiScale: snap.DpiScale,
+                DpiPct: snap.DpiPct,
+                Cs2Detected: snap.Cs2Detected,
+                ViewportWidth: snap.ViewportWidth,
+                ViewportHeight: snap.ViewportHeight,
+                AspectLabel: snap.AspectLabel,
+                ResolvedZone: snap.ResolvedZone,
+                EffectiveScale: snap.EffectiveScale,
+                ShiftedForSafety: snap.ShiftedForSafety,
+                Cs2VideoRes: snap.Cs2VideoRes);
+        }
         var dto = new CoachOverlayStateDto(
             OverlayEnabled: _settings.OverlayEnabled,
             OverlayCorner: _settings.OverlayCorner,
@@ -181,7 +292,11 @@ internal sealed class CoachIpcHandler
             AutoImportEnabled: _settings.AutoImportEnabled,
             AutoImportCount: imp.ImportedCount,
             BackupCount: imp.BackedUpCount,
-            BackupDir: imp.BackupDir);
+            BackupDir: imp.BackupDir,
+            HotkeyStatus: hkStatus,
+            HotkeyText: hkText,
+            FreezetimeTipEnabled: _settings.FreezetimeTipEnabled,
+            DisplayInfo: displayDto);
         return JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachOverlayStateDto);
     }
 
@@ -316,7 +431,8 @@ internal sealed class CoachIpcHandler
 
     private JsonObject OpenInClipperOrGitHub(JsonElement args)
     {
-        var matchId = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("match_id", out var mEl) ? mEl.GetString() : null;
+        var rawMatchId = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("match_id", out var mEl) ? mEl.GetString() : null;
+        var matchId = SuiteActionValidator.IsSafeMatchId(rawMatchId) ? rawMatchId!.Trim() : null;
         var mode = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("mode", out var mdEl) ? mdEl.GetString() : "auto";
 
         if (!string.Equals(mode, "github", StringComparison.OrdinalIgnoreCase))
@@ -325,20 +441,55 @@ internal sealed class CoachIpcHandler
             if (!string.IsNullOrEmpty(exe))
             {
                 var demoPath = FindDemoPathForMatch(matchId);
+                var safeDemoPath = SuiteActionValidator.IsSafeDemoPath(demoPath) ? demoPath : null;
+
+                if (SuiteBridge.IsPeerRunning())
+                {
+                    if (matchId == null && safeDemoPath == null)
+                    {
+                        FocusWindowByClass("ClipSharpMainWindow");
+                        return new JsonObject
+                        {
+                            ["ok"] = true,
+                            ["action"] = "focused",
+                            ["demo_found"] = false,
+                        };
+                    }
+
+                    var dto = new SuiteActionDto(
+                        Action: SuiteProtocol.OpenMatchAction,
+                        MatchId: matchId,
+                        DemoPath: safeDemoPath,
+                        CreatedAtUtc: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    if (SuiteBridge.WritePendingAction(dto))
+                    {
+                        SuiteBridge.SignalActionReady(SuiteProtocol.ClipActionReadyEventName);
+                        FocusWindowByClass("ClipSharpMainWindow");
+                        return new JsonObject
+                        {
+                            ["ok"] = true,
+                            ["action"] = "focused",
+                            ["demo_found"] = safeDemoPath != null,
+                        };
+                    }
+                }
+
                 var psi = new ProcessStartInfo
                 {
                     FileName = exe,
                     WorkingDirectory = Path.GetDirectoryName(exe) ?? "",
                     UseShellExecute = true,
                 };
-                if (!string.IsNullOrEmpty(demoPath))
-                    psi.Arguments = $"\"{demoPath}\"";
+                if (matchId != null)
+                    psi.Arguments = $"--open-match \"{matchId}\"";
+                else if (safeDemoPath != null)
+                    psi.Arguments = $"\"{safeDemoPath}\"";
                 Process.Start(psi);
                 return new JsonObject
                 {
                     ["ok"] = true,
                     ["action"] = "launched",
-                    ["demo_found"] = !string.IsNullOrEmpty(demoPath),
+                    ["demo_found"] = safeDemoPath != null,
                 };
             }
         }
@@ -350,6 +501,88 @@ internal sealed class CoachIpcHandler
             ["action"] = "github",
             ["url"] = ClipperGitHubUrl,
         };
+    }
+
+    private JsonObject SendDeathClipToClipper(JsonElement args)
+    {
+        if (args.ValueKind != JsonValueKind.Object)
+            return new JsonObject { ["ok"] = false, ["error"] = "Invalid death clip parameters." };
+
+        var matchId = args.TryGetProperty("match_id", out var mEl) ? mEl.GetString() : null;
+        var steamId = args.TryGetProperty("steamid64", out var sEl) ? sEl.GetString() : null;
+        int round = args.TryGetProperty("round", out var rEl) && rEl.TryGetInt32(out var rVal) ? rVal : -1;
+        int tick = args.TryGetProperty("tick", out var tEl) && tEl.TryGetInt32(out var tVal) ? tVal : -1;
+
+        if (!SuiteActionValidator.IsSafeMatchId(matchId) ||
+            !SuiteActionValidator.IsValidSteamId64(steamId) ||
+            round < 0 || tick < 0)
+        {
+            return new JsonObject { ["ok"] = false, ["error"] = "Invalid death clip parameters." };
+        }
+
+        var exe = ClipperPresenceDetector.FindExecutablePath();
+        if (string.IsNullOrEmpty(exe))
+        {
+            Process.Start(new ProcessStartInfo { FileName = ClipperGitHubUrl, UseShellExecute = true });
+            return new JsonObject
+            {
+                ["ok"] = true,
+                ["action"] = "github",
+                ["url"] = ClipperGitHubUrl,
+            };
+        }
+
+        var demoPath = FindDemoPathForMatch(matchId);
+        var safeDemoPath = SuiteActionValidator.IsSafeDemoPath(demoPath) ? demoPath : null;
+        var dto = new SuiteActionDto(
+            Action: SuiteProtocol.RenderDeathClipAction,
+            MatchId: matchId,
+            SteamId64: steamId,
+            DemoPath: safeDemoPath,
+            Round: round,
+            Tick: tick,
+            CreatedAtUtc: DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+        if (SuiteBridge.IsPeerRunning() && SuiteBridge.WritePendingAction(dto))
+        {
+            SuiteBridge.SignalActionReady(SuiteProtocol.ClipActionReadyEventName);
+            FocusWindowByClass("ClipSharpMainWindow");
+            return new JsonObject
+            {
+                ["ok"] = true,
+                ["action"] = "queued",
+                ["demo_found"] = safeDemoPath != null,
+            };
+        }
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = exe,
+            WorkingDirectory = Path.GetDirectoryName(exe) ?? "",
+            Arguments = $"--render-death --match \"{matchId}\" --steamid {steamId} --round {round} --tick {tick}",
+            UseShellExecute = true,
+        };
+        Process.Start(psi);
+        return new JsonObject
+        {
+            ["ok"] = true,
+            ["action"] = "launched",
+            ["demo_found"] = safeDemoPath != null,
+        };
+    }
+
+    private static void FocusWindowByClass(string className)
+    {
+        try
+        {
+            var hwnd = FindWindowW(className, null);
+            if (hwnd != IntPtr.Zero)
+            {
+                ShowWindow(hwnd, 9); // SW_RESTORE
+                SetForegroundWindow(hwnd);
+            }
+        }
+        catch { }
     }
 
     private string? FindDemoPathForMatch(string? matchId)
@@ -450,6 +683,7 @@ internal sealed class CoachIpcHandler
                     if (match.PlayerStats is { Count: > 0 })
                     {
                         _ledger.UpsertPlayerMatchStats(match.PlayerStats);
+                        _invalidateTipCache?.Invoke();
                         scanned++;
                     }
                     else skipped++;

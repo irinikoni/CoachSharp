@@ -304,11 +304,11 @@ const CS2_RADARS = {
   de_dust2:    { file: "radars/de_dust2.webp",    pos_x: -2476, pos_y: 3239, scale: 4.4 },
   de_mirage:   { file: "radars/de_mirage.webp",   pos_x: -3230, pos_y: 1713, scale: 5 },
   de_inferno:  { file: "radars/de_inferno.webp",  pos_x: -2087, pos_y: 3870, scale: 4.9 },
-  de_nuke:     { file: "radars/de_nuke.webp",     pos_x: -3453, pos_y: 2887, scale: 7 },
+  de_nuke:     { file: "radars/de_nuke.webp",     lowerFile: "radars/de_nuke_lower.webp",    splitZ: -495,  pos_x: -3453, pos_y: 2887, scale: 7 },
   de_ancient:  { file: "radars/de_ancient.webp",  pos_x: -2953, pos_y: 2164, scale: 5 },
   de_anubis:   { file: "radars/de_anubis.webp",   pos_x: -2796, pos_y: 3328, scale: 5.22 },
   de_overpass: { file: "radars/de_overpass.webp", pos_x: -4831, pos_y: 1781, scale: 5.2 },
-  de_vertigo:  { file: "radars/de_vertigo.webp",  pos_x: -3168, pos_y: 1762, scale: 4 },
+  de_vertigo:  { file: "radars/de_vertigo.webp",  lowerFile: "radars/de_vertigo_lower.webp", splitZ: 11700, pos_x: -3168, pos_y: 1762, scale: 4 },
   de_train:    { file: "radars/de_train.webp",    pos_x: -2308, pos_y: 2078, scale: 4.082077 },
   de_cache:    { file: "radars/de_cache.webp",    pos_x: -2000, pos_y: 3250, scale: 5.5 },
   cs_office:   { file: "radars/cs_office.webp",   pos_x: -1838, pos_y: 1858, scale: 4.1 },
@@ -328,10 +328,24 @@ function renderCoachHeatmaps(r, wrap) {
     state.coachHeatZoomMap = selMap;
     state.coachHeatZoom = 1;
     state.coachHeatPan = { x: 0, y: 0 };
+    state.coachHeatLevel = "all";
+    state.coachHeatSelectedKey = null;
   }
   const sideFilter = state.coachHeatSide || "all";
   if (!state.coachHeatKinds) state.coachHeatKinds = { k: true, d: true, f: true, s: true };
   const kinds = state.coachHeatKinds;
+  const radar = CS2_RADARS[selMap.toLowerCase()];
+  const isMultiLevel = Boolean(radar && radar.lowerFile && radar.splitZ != null);
+  const rawLevel = state.coachHeatLevel || "all";
+  const levelFilter = isMultiLevel && (rawLevel === "upper" || rawLevel === "lower") ? rawLevel : "all";
+  state.coachHeatLevel = levelFilter;
+  const hasZ = (p) => typeof p.z === "number" && Number.isFinite(p.z);
+
+  const ptKeys = new Map();
+  for (let i = 0; i < allPts.length; i++) {
+    const p = allPts[i];
+    ptKeys.set(p, `${p.map || ""}:${p.mid || ""}:${p.r || 0}:${p.k}:${p.x}:${p.y}:${p.z ?? ""}:${p.tk ?? ""}:${i}`);
+  }
 
   const clampView = (zRaw, vxRaw, vyRaw) => {
     const z = Math.max(1, Math.min(5, zRaw || 1));
@@ -349,20 +363,29 @@ function renderCoachHeatmaps(r, wrap) {
   const mapSidePts = allPts.filter((p) =>
     p.map === selMap &&
     (sideFilter === "all" || String(p.s) === sideFilter));
+  const legacyHiddenCount = (isMultiLevel && levelFilter !== "all")
+    ? mapSidePts.filter((p) => !hasZ(p)).length
+    : 0;
+  const legacyNote = legacyHiddenCount > 0
+    ? `${legacyHiddenCount} legacy dot${legacyHiddenCount === 1 ? "" : "s"} hidden (rescan demo for elevation)`
+    : "";
+  const mapLevelPts = (isMultiLevel && levelFilter !== "all")
+    ? mapSidePts.filter((p) => hasZ(p) && (levelFilter === "upper" ? p.z >= radar.splitZ : p.z < radar.splitZ))
+    : mapSidePts;
   const kindCounts = { k: 0, d: 0, f: 0, s: 0 };
-  for (const p of mapSidePts) {
+  for (const p of mapLevelPts) {
     if (kindCounts[p.k] != null) kindCounts[p.k]++;
   }
-  const pts = mapSidePts.filter((p) => kinds[p.k] !== false);
-  const radar = CS2_RADARS[selMap.toLowerCase()];
+  const pts = mapLevelPts.filter((p) => kinds[p.k] !== false);
 
-  if (state.coachHeatSelectedKey && !pts.some((p, i) => `${p.mid || ""}:${p.r || 0}:${p.k}:${p.x}:${p.y}:${i}` === state.coachHeatSelectedKey)) {
+  if (state.coachHeatSelectedKey && !pts.some((p) => ptKeys.get(p) === state.coachHeatSelectedKey)) {
     state.coachHeatSelectedKey = null;
   }
 
   let bgSvg, toSvg, dotR, strokeW, modeLabel;
   if (radar) {
-    bgSvg = `<image href="${esc(radar.file)}" x="0" y="0" width="1024" height="1024" opacity="0.88" preserveAspectRatio="xMidYMid meet" />`;
+    const radarFile = (isMultiLevel && levelFilter === "lower") ? radar.lowerFile : radar.file;
+    bgSvg = `<image href="${esc(radarFile)}" x="0" y="0" width="1024" height="1024" opacity="0.88" preserveAspectRatio="xMidYMid meet" />`;
     toSvg = (x, y) => [
       Math.max(0, Math.min(1024, (x - radar.pos_x) / radar.scale)),
       Math.max(0, Math.min(1024, (radar.pos_y - y) / radar.scale)),
@@ -393,7 +416,7 @@ function renderCoachHeatmaps(r, wrap) {
 
   let selectedIdx = -1;
   const ptMeta = pts.map((p, idx) => {
-    const key = `${p.mid || ""}:${p.r || 0}:${p.k}:${p.x}:${p.y}:${idx}`;
+    const key = ptKeys.get(p);
     if (key === state.coachHeatSelectedKey) selectedIdx = idx;
     const [cx, cy] = toSvg(p.x, p.y);
     const opp = (p.ox != null && p.oy != null) ? toSvg(p.ox, p.oy) : null;
@@ -445,6 +468,13 @@ function renderCoachHeatmaps(r, wrap) {
 
   const sides = [["all", "All"], ["3", "CT"], ["2", "T"]].map(([id, lbl]) =>
     `<button class="spray-pill${sideFilter === id ? " active" : ""}" data-heat-side="${id}">${lbl}</button>`).join("");
+
+  const levelControls = isMultiLevel
+    ? `<div class="spray-weapon-pills heat-level-pills" role="group" aria-label="Radar level"${legacyNote ? ` title="${esc(legacyNote)}"` : ""}>${
+        [["all", "All"], ["upper", "Upper"], ["lower", "Lower"]].map(([id, lbl]) =>
+          `<button class="spray-pill${levelFilter === id ? " active" : ""}" type="button" data-heat-level="${id}" aria-pressed="${levelFilter === id}">${lbl}</button>`).join("")
+      }</div>`
+    : "";
 
   const kindMeta = [
     ["k", "Kill", "#10B981"],
@@ -634,6 +664,22 @@ function renderCoachHeatmaps(r, wrap) {
       ? `<div class="heat-ins-tip"><strong>How to do better:</strong> ${esc(p.tip)}</div>`
       : "";
 
+    const deathClipHtml = isDeath
+      ? (p.tk != null
+          ? `<div class="heat-death-clip-row">
+               <button class="btn btn-sm btn-primary" type="button"
+                 data-death-clip-mid="${esc(p.mid || "")}"
+                 data-death-clip-round="${esc(p.r || 0)}"
+                 data-death-clip-tick="${esc(p.tk)}"
+                 ${p.mid ? "" : `disabled title="Match ID missing for this event"`}>Watch Death (6s)</button>
+               <span class="meta-text mono heat-death-hint">~25s cold · ~10s warm</span>
+             </div>`
+          : `<div class="heat-death-clip-row">
+               <button class="btn btn-sm" type="button" disabled title="Rescan demo to enable tick-accurate death clips">Watch Death (6s)</button>
+               <span class="meta-text heat-death-hint">Rescan demo to enable</span>
+             </div>`)
+      : "";
+
     return `
       <div class="heat-event-slot">
         <div class="heat-dock-content ${badgeCls}">
@@ -652,6 +698,7 @@ function renderCoachHeatmaps(r, wrap) {
           </div>
           ${reasonHtml}
           ${tipHtml}
+          ${deathClipHtml}
         </div>
       </div>${analysis}`;
   };
@@ -661,14 +708,16 @@ function renderCoachHeatmaps(r, wrap) {
       ${leftControls}
       <div class="bar-group">
         <div class="spray-weapon-pills">${sides}</div>
+        ${levelControls}
         <div class="heat-kind-group">${kindToggles}</div>
         ${zoomControls}
       </div>
     </div>
+    ${legacyNote ? `<div class="heat-legacy-note meta-text" title="${esc(legacyNote)}">${esc(legacyNote)}</div>` : ""}
     <div class="heat-stage">
       <div class="heat-frame">
         <div class="heat-canvas-wrap">
-          <svg viewBox="${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.vw.toFixed(1)} ${view.vw.toFixed(1)}" class="heat-svg${view.z > 1.01 ? " is-zoomed" : ""}" role="img" aria-label="Interactive 2D match event radar for ${esc(selMap)}">
+          <svg viewBox="${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.vw.toFixed(1)} ${view.vw.toFixed(1)}" class="heat-svg${view.z > 1.01 ? " is-zoomed" : ""}" role="img" aria-label="Interactive 2D match event radar for ${esc(selMap)}${isMultiLevel && levelFilter !== "all" ? ` (${esc(levelFilter)})` : ""}">
             <rect x="0" y="0" width="1024" height="1024" fill="#0B0E14" data-heat-bg="1" />
             ${bgSvg}
             <g id="heat-sightline-layer" pointer-events="none">${buildSightlineMarkup(selectedIdx, zScale)}</g>
@@ -810,6 +859,32 @@ function renderCoachHeatmaps(r, wrap) {
   }
 
   dock?.addEventListener("click", (e) => {
+    const deathBtn = e.target?.closest?.("[data-death-clip-tick]");
+    if (deathBtn) {
+      if (deathBtn.disabled) return;
+      const mid = deathBtn.dataset.deathClipMid || "";
+      const round = parseInt(deathBtn.dataset.deathClipRound || "0", 10);
+      const tick = parseInt(deathBtn.dataset.deathClipTick || "0", 10);
+      const steamid64 = $("sel-coach-player")?.value || state.coachData?.steamid64 || "";
+      if (!mid || !steamid64 || !Number.isFinite(tick) || tick < 0) {
+        if (typeof toast === "function") toast("Missing death event details.", 3500, "err");
+        return;
+      }
+      ipc("coach.death_clip", { match_id: mid, steamid64, round: Number.isFinite(round) ? round : 0, tick })
+        .then((res) => {
+          if (typeof toast !== "function") return;
+          if (res?.action === "queued" || res?.action === "launched")
+            toast(`Sent death clip request for R${round} to ClipSharp.`, 3500, "ok");
+          else if (res?.action === "github")
+            toast("ClipSharp is not installed. Opened GitHub page.", 3200);
+          else if (res?.ok === false)
+            toast(res.error || "Death clip request failed.", 4000, "err");
+        })
+        .catch((err) => {
+          if (typeof toast === "function") toast(`Death clip error: ${err.message}`, 4000, "err");
+        });
+      return;
+    }
     const drillBtn = e.target?.closest?.("[data-map-drill-wpn]");
     if (drillBtn) {
       state.coachSprayWeapon = drillBtn.dataset.mapDrillWpn;
@@ -844,6 +919,10 @@ function renderCoachHeatmaps(r, wrap) {
   wrap.querySelectorAll("[data-heat-side]").forEach((btn) => btn.addEventListener("click", () => {
     state.coachHeatSide = btn.dataset.heatSide;
     state.coachHeatSelectedKey = null;
+    renderCoachHeatmaps(r, wrap);
+  }));
+  wrap.querySelectorAll("[data-heat-level]").forEach((btn) => btn.addEventListener("click", () => {
+    state.coachHeatLevel = btn.dataset.heatLevel;
     renderCoachHeatmaps(r, wrap);
   }));
   wrap.querySelectorAll("[data-heat-kind]").forEach((btn) => btn.addEventListener("click", () => {

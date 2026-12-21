@@ -18,7 +18,15 @@ internal static class ClipperPresenceDetector
 
     public static ClipperPresence Detect()
     {
-        // 1. Live single-instance mutex (checks ClipSharp + legacy CS2Clipper mutex)
+        // 1. Suite registry pointer (suite.json, strictly read-only)
+        try
+        {
+            if (SuiteBridge.ReadPeerPointer() != null)
+                return new(true, "suite registry");
+        }
+        catch { }
+
+        // 2. Live single-instance mutex (checks ClipSharp + legacy CS2Clipper mutex)
         foreach (var mName in new[] { ClipperMutexName, @"Local\CS2ClipperNet_SingleInstance" })
         {
             try
@@ -32,7 +40,7 @@ internal static class ClipperPresenceDetector
             catch { }
         }
 
-        // 2. Running process by name (checks ClipSharp + legacy CS2Clipper)
+        // 3. Running process by name (checks ClipSharp + legacy CS2Clipper)
         foreach (var pName in new[] { "ClipSharp", "CS2Clipper" })
         {
             try
@@ -48,20 +56,20 @@ internal static class ClipperPresenceDetector
             catch { }
         }
 
-        // 3. Known app data directory (only counts if Clipper actually wrote settings.json or matches.db)
+        // 4. Known app data directories (ClipSharp + legacy CS2Clipper, strictly read-only)
         try
         {
-            var clipperData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ClipSharp");
-            if (File.Exists(Path.Combine(clipperData, "settings.json")))
-                return new(true, "installed (AppData)");
-            if (File.Exists(Path.Combine(clipperData, "matches.db")))
-                return new(true, "known DB (AppData)");
+            foreach (var clipperData in SuiteBridge.EnumeratePeerDataDirs())
+            {
+                if (File.Exists(Path.Combine(clipperData, "settings.json")))
+                    return new(true, "installed (AppData)");
+                if (File.Exists(Path.Combine(clipperData, "matches.db")))
+                    return new(true, "known DB (AppData)");
+            }
         }
         catch { }
 
-        // 4. Sibling executable next to CoachSharp.exe
+        // 5. Sibling executable next to CoachSharp.exe
         try
         {
             var baseDir = AppContext.BaseDirectory;
@@ -70,7 +78,7 @@ internal static class ClipperPresenceDetector
         }
         catch { }
 
-        // 5. Registered Windows Uninstall entry (HKCU / HKLM)
+        // 6. Registered Windows Uninstall entry (HKCU / HKLM)
         if (HasUninstallEntry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
             HasUninstallEntry(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
             HasUninstallEntry(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"))
@@ -83,24 +91,36 @@ internal static class ClipperPresenceDetector
 
     public static string? FindExecutablePath()
     {
-        // 1. Running ClipSharp process path
+        // 1. Suite registry pointer (suite.json, strictly read-only)
         try
         {
-            foreach (var p in Process.GetProcessesByName("ClipSharp"))
-            {
-                try
-                {
-                    var path = p.MainModule?.FileName;
-                    if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-                        return path;
-                }
-                catch { }
-                finally { try { p.Dispose(); } catch { } }
-            }
+            var ptr = SuiteBridge.ReadPeerPointer();
+            if (ptr != null && File.Exists(ptr.ExePath))
+                return ptr.ExePath;
         }
         catch { }
 
-        // 2. Sibling / known install locations
+        // 2. Running ClipSharp / CS2Clipper process path
+        foreach (var pName in new[] { "ClipSharp", "CS2Clipper" })
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName(pName))
+                {
+                    try
+                    {
+                        var path = p.MainModule?.FileName;
+                        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                            return path;
+                    }
+                    catch { }
+                    finally { try { p.Dispose(); } catch { } }
+                }
+            }
+            catch { }
+        }
+
+        // 3. Sibling / known install locations
         var candidates = new List<string>();
         var baseDir = AppContext.BaseDirectory;
         if (!string.IsNullOrWhiteSpace(baseDir))
@@ -151,7 +171,7 @@ internal static class ClipperPresenceDetector
                 var display = sub?.GetValue("DisplayName") as string;
                 if (string.IsNullOrWhiteSpace(display) ||
                     (!display.Contains("ClipSharp", StringComparison.OrdinalIgnoreCase) &&
-                     !display.Contains("ClipSharp", StringComparison.OrdinalIgnoreCase)))
+                     !display.Contains("CS2Clipper", StringComparison.OrdinalIgnoreCase)))
                     continue;
 
                 var loc = sub?.GetValue("InstallLocation") as string;
@@ -185,7 +205,7 @@ internal static class ClipperPresenceDetector
                 var display = sub?.GetValue("DisplayName") as string;
                 if (!string.IsNullOrWhiteSpace(display) &&
                     (display.Contains("ClipSharp", StringComparison.OrdinalIgnoreCase) ||
-                     display.Contains("ClipSharp", StringComparison.OrdinalIgnoreCase)))
+                     display.Contains("CS2Clipper", StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
                 }

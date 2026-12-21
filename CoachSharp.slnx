@@ -3,4 +3,7 @@
     <Project Path="src/CoachSharp.App/CoachSharp.App.csproj" />
     <Project Path="src/CoachSharp.Core/CoachSharp.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CoachSharp.Core.Tests/CoachSharp.Core.Tests.csproj" />
+  </Folder>
 </Solution>

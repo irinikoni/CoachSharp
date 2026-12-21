@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using CoachSharp.Core.Steam;
+using CoachSharp.Core.Suite;
+using CoachSharp.Core.Win32;
 
 namespace CoachSharp.App;
 
@@ -22,10 +25,10 @@ internal static class Program
 
         if (args.Length > 0 && string.Equals(args[0], "--selftest", StringComparison.OrdinalIgnoreCase))
         {
-            var gsiCoach = new GsiRoundCoach();
-            Console.WriteLine("COACH_SELFTEST_OK");
-            return 0;
+            return RunSelfTest();
         }
+
+        var cliAction = CliActionParser.Parse(args);
 
         _ = OleInitialize(IntPtr.Zero);
         try
@@ -33,6 +36,11 @@ internal static class Program
             using var mutex = new Mutex(initiallyOwned: true, @"Local\CoachSharp_SingleInstance", out bool createdNew);
             if (!createdNew)
             {
+                if (cliAction != null)
+                {
+                    SuiteBridge.WriteSelfPendingAction(cliAction);
+                    SuiteBridge.SignalActionReady(SuiteProtocol.CoachActionReadyEventName);
+                }
                 var existing = FindWindowW("CoachSharpMainWindow", null);
                 if (existing != IntPtr.Zero)
                 {
@@ -42,13 +50,65 @@ internal static class Program
                 return 0;
             }
 
-            using var win = new CoachCompanionWindow();
+            using var win = new CoachCompanionWindow(initialAction: cliAction);
             return win.Run();
         }
         finally
         {
             OleUninitialize();
         }
+    }
+
+    private static int RunSelfTest()
+    {
+        var gsiCoach = new GsiRoundCoach();
+        var vp1080 = new PixelRect(0, 0, 1920, 1080);
+        var vp43 = new PixelRect(0, 0, 1280, 960);
+
+        foreach (var vp in new[] { vp1080, vp43 })
+        {
+            foreach (var phase in new[] { OverlayPhase.BuyPhase, OverlayPhase.PostDeath, OverlayPhase.RoundOver })
+            {
+                var placed = OverlaySafeZone.ComputePlacement(vp, 1.5, "right-top", phase, 320, 148);
+                if (placed.Bounds.Width <= 0 || placed.Bounds.Height <= 0)
+                    return 2;
+                foreach (var z in OverlaySafeZone.GetHudExclusionZones(vp, phase))
+                {
+                    if (placed.Bounds.IntersectionArea(z) != 0)
+                        return 3;
+                }
+            }
+        }
+
+        var stateDto = new CoachOverlayStateDto(
+            OverlayEnabled: true,
+            OverlayCorner: "right-top",
+            GsiEnabled: true,
+            GsiRunning: false,
+            GsiPort: Cs2GsiListener.DefaultCoachPort,
+            GsiConfigInstalled: false,
+            GsiMap: null,
+            GsiRoundPhase: null,
+            GsiError: null,
+            DisplayInfo: new CoachDisplayInfoDto(1920, 1080, 1.5, 150, false, 1920, 1080, "16:9", "right-top-header", 1.38, false, "1920x1080 (16:9)"));
+        var buyDto = new CoachLiveBuyDto(
+            Round: 1, Map: "de_mirage", Team: "CT", IsPistolRound: true,
+            StartWealth: 800, CurrentMoney: 150, EquipValue: 650, TargetSpend: 800, ReserveFloor: 0,
+            LossStreak: 0, NextLossBonus: 1400, BuyCall: "PISTOL", Severity: "ok",
+            ActionHeadline: "Pistol buy set", Checklist: ["Armor: Kevlar"], HistoricalTip: null);
+        var deathDto = new CoachLiveDeathDto(
+            Round: 4, Map: "de_mirage", Team: "CT", Kills: 1, Damage: 85, Money: 1800,
+            LossStreak: 1, NextLossBonus: 1900, ProjectedNextCash: 3700, NextBuyForecast: "Force / Half next",
+            Severity: "warn", Headline: "Left 1 nade unused (Smoke)",
+            Issues: ["Left 1 nade unused (Smoke)"], Tip: "Throw util early.");
+
+        _ = JsonSerializer.Serialize(stateDto, CoachJsonContext.Default.CoachOverlayStateDto);
+        _ = JsonSerializer.Serialize(buyDto, CoachJsonContext.Default.CoachLiveBuyDto);
+        _ = JsonSerializer.Serialize(deathDto, CoachJsonContext.Default.CoachLiveDeathDto);
+        _ = gsiCoach.CurrentBuyAdvice;
+
+        Console.WriteLine("COACH_SELFTEST_OK");
+        return 0;
     }
 
     private static void BootstrapNativeDlls()

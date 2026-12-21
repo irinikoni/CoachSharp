@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CoachSharp.Core.Steam;
+using CoachSharp.Core.Suite;
 using CoachSharp.Core.Win32;
 
 namespace CoachSharp.App;
@@ -9,6 +10,8 @@ public sealed class CoachAppSettings
 {
     [JsonPropertyName("overlay_enabled")] public bool OverlayEnabled { get; set; } = true;
     [JsonPropertyName("overlay_corner")] public string OverlayCorner { get; set; } = "right-top"; // right-top | right-mid | left-top
+    [JsonPropertyName("overlay_hotkey")] public string OverlayHotkey { get; set; } = "Ctrl+Alt+O";
+    [JsonPropertyName("freezetime_tip_enabled")] public bool FreezetimeTipEnabled { get; set; } = true;
     [JsonPropertyName("gsi_enabled")] public bool GsiEnabled { get; set; } = true;
     [JsonPropertyName("gsi_port")] public int GsiPort { get; set; } = Cs2GsiListener.DefaultCoachPort;
     [JsonPropertyName("gsi_token")] public string GsiToken { get; set; } = "";
@@ -19,6 +22,20 @@ public sealed class CoachAppSettings
     [JsonPropertyName("auto_import_enabled")] public bool AutoImportEnabled { get; set; } = true;
     [JsonPropertyName("backup_demos_dir")] public string BackupDemosDir { get; set; } = "";
 }
+
+public sealed record CoachDisplayInfoDto(
+    [property: JsonPropertyName("monitor_width")] int MonitorWidth,
+    [property: JsonPropertyName("monitor_height")] int MonitorHeight,
+    [property: JsonPropertyName("dpi_scale")] double DpiScale,
+    [property: JsonPropertyName("dpi_pct")] int DpiPct,
+    [property: JsonPropertyName("cs2_detected")] bool Cs2Detected,
+    [property: JsonPropertyName("viewport_width")] int ViewportWidth,
+    [property: JsonPropertyName("viewport_height")] int ViewportHeight,
+    [property: JsonPropertyName("aspect_label")] string AspectLabel,
+    [property: JsonPropertyName("resolved_zone")] string ResolvedZone,
+    [property: JsonPropertyName("effective_scale")] double EffectiveScale,
+    [property: JsonPropertyName("shifted_for_safety")] bool ShiftedForSafety,
+    [property: JsonPropertyName("cs2_video_res")] string? Cs2VideoRes = null);
 
 public sealed record CoachOverlayStateDto(
     [property: JsonPropertyName("overlay_enabled")] bool OverlayEnabled,
@@ -36,7 +53,11 @@ public sealed record CoachOverlayStateDto(
     [property: JsonPropertyName("auto_import_enabled")] bool AutoImportEnabled = true,
     [property: JsonPropertyName("auto_import_count")] int AutoImportCount = 0,
     [property: JsonPropertyName("backup_count")] int BackupCount = 0,
-    [property: JsonPropertyName("backup_dir")] string BackupDir = "");
+    [property: JsonPropertyName("backup_dir")] string BackupDir = "",
+    [property: JsonPropertyName("hotkey_status")] string HotkeyStatus = "disabled",
+    [property: JsonPropertyName("hotkey_text")] string HotkeyText = "Ctrl+Alt+O",
+    [property: JsonPropertyName("freezetime_tip_enabled")] bool FreezetimeTipEnabled = true,
+    [property: JsonPropertyName("display_info")] CoachDisplayInfoDto? DisplayInfo = null);
 
 public sealed record CoachScanResultDto(
     [property: JsonPropertyName("ok")] bool Ok,
@@ -60,16 +81,57 @@ public sealed record CoachLiveRoundDto(
     [property: JsonPropertyName("issues")] List<string> Issues,
     [property: JsonPropertyName("tip")] string? Tip);
 
+public sealed record CoachLiveBuyDto(
+    [property: JsonPropertyName("round")] int Round,
+    [property: JsonPropertyName("map")] string Map,
+    [property: JsonPropertyName("team")] string Team,
+    [property: JsonPropertyName("is_pistol_round")] bool IsPistolRound,
+    [property: JsonPropertyName("start_wealth")] int StartWealth,
+    [property: JsonPropertyName("current_money")] int CurrentMoney,
+    [property: JsonPropertyName("equip_value")] int EquipValue,
+    [property: JsonPropertyName("target_spend")] int TargetSpend,
+    [property: JsonPropertyName("reserve_floor")] int ReserveFloor,
+    [property: JsonPropertyName("loss_streak")] int LossStreak,
+    [property: JsonPropertyName("next_loss_bonus")] int NextLossBonus,
+    [property: JsonPropertyName("buy_call")] string BuyCall,
+    [property: JsonPropertyName("severity")] string Severity,
+    [property: JsonPropertyName("action_headline")] string ActionHeadline,
+    [property: JsonPropertyName("checklist")] List<string> Checklist,
+    [property: JsonPropertyName("historical_tip")] string? HistoricalTip);
+
+public sealed record CoachLiveDeathDto(
+    [property: JsonPropertyName("round")] int Round,
+    [property: JsonPropertyName("map")] string Map,
+    [property: JsonPropertyName("team")] string Team,
+    [property: JsonPropertyName("kills")] int Kills,
+    [property: JsonPropertyName("damage")] int Damage,
+    [property: JsonPropertyName("money")] int Money,
+    [property: JsonPropertyName("loss_streak")] int LossStreak,
+    [property: JsonPropertyName("next_loss_bonus")] int NextLossBonus,
+    [property: JsonPropertyName("projected_next_cash")] int ProjectedNextCash,
+    [property: JsonPropertyName("next_buy_forecast")] string NextBuyForecast,
+    [property: JsonPropertyName("severity")] string Severity,
+    [property: JsonPropertyName("headline")] string Headline,
+    [property: JsonPropertyName("issues")] List<string> Issues,
+    [property: JsonPropertyName("tip")] string? Tip);
+
 [JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.Never)]
 [JsonSerializable(typeof(CoachAppSettings))]
+[JsonSerializable(typeof(CoachDisplayInfoDto))]
 [JsonSerializable(typeof(CoachOverlayStateDto))]
 [JsonSerializable(typeof(CoachScanResultDto))]
 [JsonSerializable(typeof(CoachLiveRoundDto))]
 [JsonSerializable(typeof(List<CoachLiveRoundDto>))]
+[JsonSerializable(typeof(CoachLiveBuyDto))]
+[JsonSerializable(typeof(CoachLiveDeathDto))]
+[JsonSerializable(typeof(SuitePointerDto))]
+[JsonSerializable(typeof(SuiteActionDto))]
 public sealed partial class CoachJsonContext : JsonSerializerContext;
 
 internal static class CoachPaths
 {
+    private static readonly object SettingsLock = new();
+
     public static string GetCoachDataDir()
     {
         var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -89,7 +151,7 @@ internal static class CoachPaths
     /// </summary>
     public static string GetSharedLedgerDbPath()
     {
-        var clipperDb = Path.Combine(SteamEnvironment.GetAppDataDir(), "matches.db");
+        var clipperDb = Path.Combine(SteamEnvironment.GetAppDataDir(create: false), "matches.db");
         if (File.Exists(clipperDb) || File.Exists(GetSharedClipperSettingsPath()))
             return clipperDb;
         return Path.Combine(GetCoachDataDir(), "matches.db");
@@ -101,7 +163,7 @@ internal static class CoachPaths
             : Path.Combine(GetCoachDataDir(), "demos");
 
     /// <summary>Reads ClipSharp's settings.json for shared paths (demo archive / csgo override).</summary>
-    public static string GetSharedClipperSettingsPath() => Path.Combine(SteamEnvironment.GetAppDataDir(), "settings.json");
+    public static string GetSharedClipperSettingsPath() => Path.Combine(SteamEnvironment.GetAppDataDir(create: false), "settings.json");
 
     public static CoachAppSettings LoadSettings()
     {
@@ -127,13 +189,22 @@ internal static class CoachPaths
 
     public static void SaveSettings(CoachAppSettings s)
     {
-        try
+        lock (SettingsLock)
         {
-            var p = GetSettingsPath();
-            var tmp = p + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(s, CoachJsonContext.Default.CoachAppSettings));
-            File.Move(tmp, p, overwrite: true);
+            string? tmp = null;
+            try
+            {
+                var p = GetSettingsPath();
+                tmp = $"{p}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(s, CoachJsonContext.Default.CoachAppSettings));
+                File.Move(tmp, p, overwrite: true);
+                tmp = null;
+            }
+            catch { }
+            finally
+            {
+                if (tmp != null) { try { File.Delete(tmp); } catch { } }
+            }
         }
-        catch { }
     }
 }

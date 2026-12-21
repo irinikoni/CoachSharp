@@ -365,6 +365,7 @@ async function refreshCoach() {
     });
     state.coachData = data;
     renderCoach(data);
+    if (typeof recordBaselineMatches === "function") recordBaselineMatches(data);
   } catch (e) {
     toast(`Coach error: ${e.message}`, 4500, "err");
   }

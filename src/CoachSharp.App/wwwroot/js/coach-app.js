@@ -14,10 +14,16 @@ const state = {
   coachSprayWeapon: null,
   coachHeatMap: null,
   coachHeatSide: "all",
+  coachHeatLevel: "all",
   coachSort: { tab: "", col: "", dir: "desc" },
   matchSort: { col: "", dir: "desc" },
   weaponSort: { col: "kills", dir: "desc" },
   liveRounds: [],
+  liveStatus: null,
+  seenMatchIds: null,
+  seenMatchPlayer: "",
+  seenMaxPlayedAt: 0,
+  postMatchBusy: false,
 };
 
 function esc(s) {
@@ -69,8 +75,17 @@ window.chrome?.webview?.addEventListener("message", (evt) => {
   }
   if (msg.type === "evt" && msg.name === "demo.imported") {
     toast(`Auto-imported ${msg.file || "demo"}`, 3500, "ok");
-    refreshCoach();
+    onLedgerUpdated();
     refreshOverlayState();
+    return;
+  }
+  if (msg.type === "evt" && msg.name === "suite.ledger_updated") {
+    onLedgerUpdated();
+    return;
+  }
+  if (msg.type === "evt" && msg.name === "suite.open_match" && msg.match_id) {
+    switchTab("overview");
+    openMatchDrawer(msg.match_id);
     return;
   }
   if (msg.type === "evt" && msg.name === "scan.progress") {
@@ -78,8 +93,26 @@ window.chrome?.webview?.addEventListener("message", (evt) => {
     if (btn && btn.disabled) btn.textContent = `Scanning ${msg.done}/${msg.total}…`;
     return;
   }
+  if (msg.type === "evt" && msg.name === "gsi.buy" && msg.buy) {
+    state.liveStatus = { kind: "buy", data: msg.buy };
+    renderLiveStatusCard();
+    return;
+  }
+  if (msg.type === "evt" && msg.name === "gsi.death" && msg.death) {
+    state.liveStatus = { kind: "death", data: msg.death };
+    renderLiveStatusCard();
+    return;
+  }
   if (msg.type === "evt" && msg.name === "gsi.round" && msg.round) {
+    if (state.liveStatus && (msg.round.round == null || msg.round.round >= (state.liveStatus.data?.round ?? 0))) {
+      state.liveStatus = null;
+      renderLiveStatusCard();
+    }
     appendLiveRound(msg.round);
+    return;
+  }
+  if (msg.type === "evt" && msg.name === "overlay.state") {
+    refreshOverlayState();
     return;
   }
   if (msg.type !== "res") return;
@@ -111,17 +144,23 @@ function switchTab(tab) {
 
   // Hide the global stats filter bar on Live so the companion uses full height
   const isLive = tab === "live";
+  const isMechanics = tab === "mechanics";
   $("global-filter-bar")?.classList.toggle("hidden", isLive);
   if (isLive) {
     $("coach-empty")?.classList.add("hidden");
     $("coach-body")?.classList.add("hidden");
     refreshOverlayState();
+    renderLiveStatusCard();
     renderLiveFeed();
   } else {
     const hasMatches = Boolean(state.coachData?.report && state.coachData.report.match_count > 0);
-    $("coach-empty")?.classList.toggle("hidden", hasMatches);
+    $("coach-empty")?.classList.toggle("hidden", hasMatches || isMechanics);
     $("coach-body")?.classList.toggle("hidden", !hasMatches);
-    if (hasMatches) renderCoachViews(state.coachData.report);
+    if (hasMatches) {
+      renderCoachViews(state.coachData.report);
+    } else if (isMechanics) {
+      renderMechanicsView(null);
+    }
   }
 }
 
@@ -369,6 +408,7 @@ function renderOverviewMatches(r) {
 }
 
 function renderMechanicsView(r) {
+  const hasMatches = Boolean(r && r.match_count > 0);
   if (typeof renderCoachSpray === "function") {
     renderCoachSpray();
   }
@@ -387,36 +427,51 @@ function renderMechanicsView(r) {
       const ind = on ? (sort.dir === "asc" ? " ▴" : " ▾") : "";
       return `<th class="sortable${num ? " num" : ""}${on ? " sort-on" : ""}" data-wpn-sort="${esc(k)}">${esc(lbl)}<span class="sort-ind">${ind}</span></th>`;
     }).join("")}</tr>`;
-    const weapons = typeof sortCoachRows === "function" && sort.col
-      ? sortCoachRows(r.weapons || [], sort.col, sort.dir)
-      : (r.weapons || []);
-    const maxKills = Math.max(1, ...weapons.map((w) => w.kills || 0));
-    body.innerHTML = weapons.map((w) => {
-      const hasSpray = Array.isArray(w.spray_pattern) && w.spray_pattern.length > 0;
-      const wIco = typeof csWeaponIcon === "function" ? csWeaponIcon(w.weapon) : "";
-      const wName = typeof csWeaponName === "function" ? csWeaponName(w.weapon) : w.weapon;
-      return `<tr${hasSpray ? ` class="spray-wpn-row" data-jump-spray="${esc(w.weapon)}" title="Click to inspect ${esc(wName)} spray pattern"` : ""}>
-        <td><span class="wpn-chip mono">${wIco}<strong>${esc(wName)}</strong></span></td>
-        <td class="mono num cell-bar" ${inlineBarStyle(w.kills, maxKills, "rgba(245,158,11,0.16)")}>${w.kills}</td>
-        <td class="mono num">${w.shots}</td>
-        <td class="mono num cell-bar" ${inlineBarStyle(w.accuracy_pct, 100, "rgba(16,185,129,0.13)")}>${w.accuracy_pct.toFixed(1)}%</td>
-        <td class="mono num cell-bar" ${inlineBarStyle(w.hs_pct, 100, "rgba(56,189,248,0.13)")}>${w.hs_pct.toFixed(0)}%</td>
-        <td class="mono num">${w.spray_acc_pct.toFixed(1)}%</td>
-        <td class="mono num">${w.counter_strafe_pct.toFixed(0)}%</td>
-      </tr>`;
-    }).join("");
-    body.querySelectorAll("[data-jump-spray]").forEach((trEl) => {
-      trEl.addEventListener("click", () => {
-        state.coachSprayWeapon = trEl.dataset.jumpSpray;
-        if (typeof renderCoachSpray === "function") renderCoachSpray();
-        $("mech-pane-spray")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const weapons = hasMatches
+      ? (typeof sortCoachRows === "function" && sort.col ? sortCoachRows(r.weapons || [], sort.col, sort.dir) : (r.weapons || []))
+      : [];
+    if (!weapons.length) {
+      body.innerHTML = `<tr><td colspan="7" class="meta-text" style="padding:14px 8px;">No weapon telemetry yet. Scan demos in the filter bar or use the practice modes above.</td></tr>`;
+    } else {
+      const maxKills = Math.max(1, ...weapons.map((w) => w.kills || 0));
+      body.innerHTML = weapons.map((w) => {
+        const hasSpray = Array.isArray(w.spray_pattern) && w.spray_pattern.length > 0;
+        const wIco = typeof csWeaponIcon === "function" ? csWeaponIcon(w.weapon) : "";
+        const wName = typeof csWeaponName === "function" ? csWeaponName(w.weapon) : w.weapon;
+        return `<tr${hasSpray ? ` class="spray-wpn-row" data-jump-spray="${esc(w.weapon)}" title="Click to inspect ${esc(wName)} spray pattern"` : ""}>
+          <td><span class="wpn-chip mono">${wIco}<strong>${esc(wName)}</strong></span></td>
+          <td class="mono num cell-bar" ${inlineBarStyle(w.kills, maxKills, "rgba(245,158,11,0.16)")}>${w.kills}</td>
+          <td class="mono num">${w.shots}</td>
+          <td class="mono num cell-bar" ${inlineBarStyle(w.accuracy_pct, 100, "rgba(16,185,129,0.13)")}>${w.accuracy_pct.toFixed(1)}%</td>
+          <td class="mono num cell-bar" ${inlineBarStyle(w.hs_pct, 100, "rgba(56,189,248,0.13)")}>${w.hs_pct.toFixed(0)}%</td>
+          <td class="mono num">${w.spray_acc_pct.toFixed(1)}%</td>
+          <td class="mono num">${w.counter_strafe_pct.toFixed(0)}%</td>
+        </tr>`;
+      }).join("");
+      body.querySelectorAll("[data-jump-spray]").forEach((trEl) => {
+        trEl.addEventListener("click", () => {
+          state.coachSprayWeapon = trEl.dataset.jumpSpray;
+          if (typeof renderCoachSpray === "function") renderCoachSpray();
+          $("mech-pane-spray")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
       });
-    });
+    }
   }
 
-  if (typeof renderCoachBenchmarks === "function") {
-    const bw = $("mech-benchmarks-wrap");
-    if (bw) renderCoachBenchmarks(r, bw);
+  const breakdowns = $("coach-breakdowns");
+  if (breakdowns && !hasMatches) {
+    breakdowns.innerHTML = `<div class="view-empty-hint">No hit-region telemetry yet. Scan demos to compare Head, Chest, Stomach, and range K/D stats.</div>`;
+  }
+
+  const bw = $("mech-benchmarks-wrap");
+  if (bw) {
+    if (hasMatches && typeof renderCoachBenchmarks === "function") {
+      renderCoachBenchmarks(r, bw);
+    } else {
+      bw.innerHTML = `
+        <div class="ce-head"><span class="section-title">Rank Benchmarks</span></div>
+        <div class="view-empty-hint">Scan demos for historical rank benchmarks, or open Peek Duel / Entry Scenarios above for live Premier and Faceit rank simulation.</div>`;
+    }
   }
 }
 
@@ -629,6 +684,199 @@ function closeMatchDrawer() {
   $("match-drawer-backdrop")?.classList.add("hidden");
 }
 
+function recordBaselineMatches(data) {
+  const sid = String(data?.steamid64 || "");
+  const trends = data?.report?.trends || [];
+  const ids = trends.map((t) => t.match_id).filter(Boolean);
+  const maxTs = trends.reduce((m, t) => Math.max(m, t.played_at_utc || 0), 0);
+  if (state.seenMatchIds === null || state.seenMatchPlayer !== sid) {
+    state.seenMatchPlayer = sid;
+    state.seenMatchIds = new Set(ids);
+    state.seenMaxPlayedAt = maxTs;
+    return;
+  }
+  for (const id of ids) state.seenMatchIds.add(id);
+  if (maxTs > state.seenMaxPlayedAt) state.seenMaxPlayedAt = maxTs;
+}
+
+function closePostMatchCard() {
+  $("post-match-card")?.classList.add("hidden");
+}
+
+async function onLedgerUpdated() {
+  if (state.postMatchBusy) return;
+  state.postMatchBusy = true;
+  try {
+    const sid = $("sel-coach-player")?.value || state.coachData?.steamid64 || "";
+    const latest = await ipc("coach.overview", { steamid64: sid, map: "__all__", limit: 25 });
+    const latestSid = String(latest?.steamid64 || sid || "");
+    const trends = (latest?.report?.trends || []).slice().sort((a, b) => (b.played_at_utc || 0) - (a.played_at_utc || 0));
+    const maxTs = trends.length ? (trends[0].played_at_utc || 0) : 0;
+
+    let newMatchId = null;
+    if (state.seenMatchIds !== null && state.seenMatchPlayer === latestSid && trends.length > 0) {
+      const newest = trends[0];
+      if (newest.match_id && !state.seenMatchIds.has(newest.match_id) && (newest.played_at_utc || 0) >= state.seenMaxPlayedAt) {
+        newMatchId = newest.match_id;
+      }
+    }
+
+    if (typeof refreshCoach === "function") await refreshCoach();
+    if (state.seenMatchIds === null || state.seenMatchPlayer !== latestSid) {
+      state.seenMatchPlayer = latestSid;
+      state.seenMatchIds = new Set(trends.map((t) => t.match_id).filter(Boolean));
+      state.seenMaxPlayedAt = maxTs;
+    } else {
+      for (const t of trends) if (t.match_id) state.seenMatchIds.add(t.match_id);
+      if (maxTs > state.seenMaxPlayedAt) state.seenMaxPlayedAt = maxTs;
+    }
+
+    if (newMatchId) {
+      await showPostMatchSummaryCard(newMatchId, latestSid);
+    }
+  } catch { /* ignore background ledger sync error */ }
+  finally {
+    state.postMatchBusy = false;
+  }
+}
+
+async function showPostMatchSummaryCard(matchId, steamid64) {
+  const card = $("post-match-card");
+  if (!card || !matchId) return;
+  try {
+    const detail = await ipc("coach.match", { steamid64: steamid64 || "", match_id: matchId });
+    if (!detail || !detail.report) return;
+    const r = detail.report;
+    const highlights = extractMatchHighlights(r.heatmap_points || [], detail.match_id);
+    const positives = [];
+
+    for (const h of highlights) {
+      if (positives.length >= 3) break;
+      const tag = h.kills >= 5 ? "ACE" : `${h.kills}K`;
+      positives.push(`${tag} in R${h.round}${h.hs ? ` (${h.hs} HS)` : ""}`);
+    }
+    for (const c of (r.cards || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0))) {
+      if (positives.length >= 3) break;
+      if (c.score >= 70) positives.push(`${c.label}: ${c.score}/100`);
+    }
+    if (positives.length < 3) {
+      const oppR = Math.max(0, detail.rounds_played - detail.rounds_won);
+      positives.push(`${detail.won ? "Win" : "Loss"} ${detail.rounds_won}-${oppR}, ${detail.kills}/${detail.deaths}/${detail.assists}, ${r.adr.toFixed(0)} ADR`);
+    }
+
+    const fixes = (r.weak_spots || []).slice(0, 2);
+    const clipperFound = Boolean(detail.clipper_exe_found);
+    const wlCls = detail.won ? "win" : "loss";
+    const wlTxt = detail.won ? "WIN" : "LOSS";
+
+    card.innerHTML = `
+      <div class="pmc-head">
+        <div class="bar-group">
+          <span class="drawer-wl ${wlCls}">${wlTxt}</span>
+          <strong>${esc(detail.map_display)}</strong>
+          <span class="meta-text mono">${detail.rounds_won}-${Math.max(0, detail.rounds_played - detail.rounds_won)}</span>
+        </div>
+        <button class="btn-ghost" type="button" id="btn-close-post-match" aria-label="Dismiss match summary">✕</button>
+      </div>
+      <div class="pmc-sub meta-text mono">${detail.kills}/${detail.deaths}/${detail.assists} · ${r.adr.toFixed(0)} ADR · ${r.local_score.toFixed(2)} score</div>
+      <div class="pmc-sec">
+        <span class="pmc-lbl">Highlights &amp; wins</span>
+        <ul class="pmc-list pmc-ok">${positives.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+      </div>
+      <div class="pmc-sec">
+        <span class="pmc-lbl">Focus fixes</span>
+        ${fixes.length
+          ? `<ul class="pmc-list pmc-fix">${fixes.map((w) => `<li><strong>${esc(w.title)}</strong> <span class="meta-text">${esc(w.metric)}</span></li>`).join("")}</ul>`
+          : `<div class="meta-text">No major leaks flagged in this match.</div>`}
+      </div>
+      <div class="pmc-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-open-clipper="${esc(detail.match_id)}">${clipperFound ? "Open in ClipSharp ↗" : "Get ClipSharp ↗"}</button>
+        <button class="btn btn-sm" type="button" data-open-match="${esc(detail.match_id)}">Details</button>
+      </div>`;
+    card.classList.remove("hidden");
+    $("btn-close-post-match")?.addEventListener("click", closePostMatchCard);
+  } catch { /* ignore */ }
+}
+
+function renderLiveStatusCard() {
+  const card = $("live-status-card");
+  if (!card) return;
+  const st = state.liveStatus;
+  if (!st || !st.data) {
+    card.classList.add("hidden");
+    card.innerHTML = "";
+    return;
+  }
+  const d = st.data;
+  const sev = d.severity === "ok" ? "ok" : d.severity === "err" ? "err" : "warn";
+  card.className = `live-status-card ${sev}`;
+
+  if (st.kind === "buy") {
+    const startW = Number(d.start_wealth || 0);
+    const curCash = Number(d.current_money || 0);
+    const equipVal = Number(d.equip_value || 0);
+    const targetSpend = Number(d.target_spend || 0);
+    const reserveFloor = Number(d.reserve_floor || 0);
+    const spent = Math.max(0, startW - curCash);
+    const spendPct = targetSpend > 0 ? Math.max(0, Math.min(100, (spent / targetSpend) * 100)) : 100;
+    const items = Array.isArray(d.checklist) && d.checklist.length
+      ? `<ul class="live-status-list">${d.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+      : "";
+    const tip = d.historical_tip ? `<div class="live-round-tip"><strong>TIP:</strong> ${esc(d.historical_tip)}</div>` : "";
+    card.innerHTML = `
+      <div class="live-status-head">
+        <div class="bar-group">
+          <span class="live-status-badge">${esc(d.buy_call || "BUY PHASE")}</span>
+          <strong>R${d.round ?? 0} ${esc(d.team || "")}${d.map ? ` · ${esc(String(d.map).replace(/^(de|cs)_/, ""))}` : ""}</strong>
+        </div>
+        <button class="btn-ghost" type="button" id="btn-live-status-dismiss" aria-label="Dismiss live status">✕</button>
+      </div>
+      <div class="live-status-metrics mono">
+        <span>Start <strong>$${startW}</strong></span>
+        <span>Cash <strong>$${curCash}</strong></span>
+        <span>Gear <strong>$${equipVal}</strong></span>
+        <span>Target spend <strong>$${targetSpend}</strong></span>
+        ${reserveFloor > 0 ? `<span>Save floor <strong>$${reserveFloor}</strong></span>` : ""}
+        <span>Loss +<strong>$${d.next_loss_bonus ?? 1400}</strong></span>
+      </div>
+      <div class="live-spend-bar" title="Buy spend progress: $${spent} of $${targetSpend}">
+        <span class="live-spend-fill" style="width:${spendPct.toFixed(0)}%"></span>
+      </div>
+      ${d.action_headline ? `<div style="font-size:12px;font-weight:600;">${esc(d.action_headline)}</div>` : ""}
+      ${items}
+      ${tip}`;
+  } else {
+    const items = Array.isArray(d.issues) && d.issues.length
+      ? `<ul class="live-status-list">${d.issues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+      : "";
+    const tip = d.tip ? `<div class="live-round-tip"><strong>ACTION:</strong> ${esc(d.tip)}</div>` : "";
+    card.innerHTML = `
+      <div class="live-status-head">
+        <div class="bar-group">
+          <span class="live-status-badge">POST-DEATH</span>
+          <strong>R${d.round ?? 0} ${esc(d.team || "")}${d.map ? ` · ${esc(String(d.map).replace(/^(de|cs)_/, ""))}` : ""}</strong>
+        </div>
+        <div class="bar-group">
+          <span class="mono meta-text">${d.kills ?? 0}K · ${d.damage ?? 0} DMG</span>
+          <button class="btn-ghost" type="button" id="btn-live-status-dismiss" aria-label="Dismiss live status">✕</button>
+        </div>
+      </div>
+      <div class="live-status-metrics mono">
+        <span>Cash <strong>$${d.money ?? 0}</strong></span>
+        <span>Bonus <strong>+$${d.next_loss_bonus ?? 1400}</strong></span>
+        <span>Next round <strong>$${d.projected_next_cash ?? 0}</strong></span>
+        <span>Forecast <strong>${esc(d.next_buy_forecast || "")}</strong></span>
+      </div>
+      ${d.headline ? `<div style="font-size:12px;font-weight:600;">${esc(d.headline)}</div>` : ""}
+      ${items}
+      ${tip}`;
+  }
+  $("btn-live-status-dismiss")?.addEventListener("click", () => {
+    state.liveStatus = null;
+    renderLiveStatusCard();
+  });
+}
+
 function appendLiveRound(round) {
   if (!round) return;
   const list = state.liveRounds;
@@ -701,6 +949,34 @@ function applyOverlayState(st) {
   if (state.coachData?.report) renderHomeHub(state.coachData.report);
   const toggleBtn = $("btn-overlay-toggle");
   if (toggleBtn) toggleBtn.textContent = `Overlay: ${st.overlay_enabled ? "ON" : "OFF"}`;
+  const tipBtn = $("btn-freezetime-tip-toggle");
+  if (tipBtn) {
+    const tipOn = st.freezetime_tip_enabled !== false;
+    tipBtn.textContent = `Tips: ${tipOn ? "ON" : "OFF"}`;
+    tipBtn.classList.toggle("btn-primary", tipOn);
+  }
+  const hkDet = $("ov-hotkey-detail");
+  if (hkDet) {
+    const hkStatus = st.hotkey_status || "disabled";
+    const hkText = st.hotkey_text || "";
+    hkDet.classList.remove("st-ok", "st-err");
+    if (hkStatus === "active") {
+      hkDet.textContent = `${hkText} (active)`;
+      hkDet.title = `Global toggle shortcut active: ${hkText}`;
+      hkDet.classList.add("st-ok");
+    } else if (hkStatus === "conflict") {
+      hkDet.textContent = `${hkText} (in use)`;
+      hkDet.title = `Another app already registered ${hkText}.`;
+      hkDet.classList.add("st-err");
+    } else if (hkStatus === "invalid") {
+      hkDet.textContent = `${hkText || "?"} (invalid)`;
+      hkDet.title = `Could not parse overlay_hotkey in settings.json.`;
+      hkDet.classList.add("st-err");
+    } else {
+      hkDet.textContent = "Off";
+      hkDet.title = "Global overlay hotkey disabled.";
+    }
+  }
   const cornerSel = $("sel-overlay-corner");
   if (cornerSel && st.overlay_corner) cornerSel.value = st.overlay_corner;
 
@@ -739,6 +1015,24 @@ function applyOverlayState(st) {
   if (bkpDir) bkpDir.textContent = st.backup_dir || "—";
   const gsiDet = $("ov-gsi-detail");
   if (gsiDet) gsiDet.textContent = gsiLabel;
+
+  const dispDet = $("ov-display-detail");
+  if (dispDet) {
+    const di = st.display_info;
+    if (di && di.monitor_width && di.monitor_height) {
+      const dpiPct = di.dpi_pct || Math.round((di.dpi_scale || 1) * 100);
+      const monPart = `${di.monitor_width}x${di.monitor_height} @ ${dpiPct}%`;
+      const csPart = di.cs2_detected
+        ? `CS2 ${di.viewport_width}x${di.viewport_height}${di.aspect_label ? ` (${di.aspect_label})` : ""}`
+        : (di.cs2_video_res ? `CS2 cfg ${di.cs2_video_res}` : "Monitor fallback");
+      const zonePart = di.resolved_zone ? ` · ${di.resolved_zone}` : "";
+      dispDet.textContent = `${monPart} · ${csPart}${zonePart}`;
+      dispDet.title = `Monitor: ${monPart} | ${csPart} | Safe-zone: ${di.resolved_zone || "auto"} | Overlay scale: ${(di.effective_scale ?? 1).toFixed(2)}x${di.shifted_for_safety ? " (shifted for safety)" : ""}`;
+    } else {
+      dispDet.textContent = "—";
+      dispDet.title = "Display and CS2 viewport info";
+    }
+  }
 }
 
 async function refreshOverlayState() {
@@ -777,6 +1071,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isInteractiveTopbar(e.target)) return;
     ipc("window.toggleMaximize");
   });
+  $("btn-win-tray")?.addEventListener("click", () => ipc("window.tray"));
   $("btn-win-min")?.addEventListener("click", () => ipc("window.minimize"));
   $("btn-win-max")?.addEventListener("click", () => ipc("window.toggleMaximize"));
   $("btn-win-close")?.addEventListener("click", () => ipc("window.close"));
@@ -843,7 +1138,9 @@ document.addEventListener("DOMContentLoaded", () => {
       e.stopPropagation();
       const mid = clipBtn.dataset.openClipper;
       ipc("coach.clipper.open", { match_id: mid }).then((res) => {
-        if (res?.action === "launched") {
+        if (res?.action === "focused") {
+          toast("Opened match in ClipSharp.", 3000, "ok");
+        } else if (res?.action === "launched") {
           toast(res.demo_found ? "Opened demo in ClipSharp." : "Launched ClipSharp.", 3200, "ok");
         } else {
           toast("ClipSharp is not installed. Opened GitHub page.", 3200);
@@ -895,6 +1192,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("scroll", () => { if (typeof hideSparkTooltip === "function") hideSparkTooltip(); }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (!$("post-match-card")?.classList.contains("hidden")) { closePostMatchCard(); return; }
     if (!$("match-drawer")?.classList.contains("hidden")) { closeMatchDrawer(); return; }
     const modal = $("modal-coach-help");
     if (modal && !modal.classList.contains("hidden")) { modal.classList.add("hidden"); return; }
@@ -916,11 +1214,18 @@ document.addEventListener("DOMContentLoaded", () => {
     applyOverlayState(st);
     toast(`End-of-round overlay ${st.overlay_enabled ? "enabled" : "disabled"}.`);
   });
+  $("btn-freezetime-tip-toggle")?.addEventListener("click", async () => {
+    const st = await ipc("coach.freezetime_tip.toggle");
+    applyOverlayState(st);
+    toast(`Freezetime tips ${st.freezetime_tip_enabled ? "enabled" : "disabled"}.`);
+  });
   $("sel-overlay-corner")?.addEventListener("change", async (e) => {
     const st = await ipc("coach.overlay.corner", { corner: e.target.value });
     applyOverlayState(st);
   });
   $("btn-overlay-test")?.addEventListener("click", () => ipc("coach.overlay.test"));
+  $("btn-overlay-test-buy")?.addEventListener("click", () => ipc("coach.overlay.test_buy"));
+  $("btn-overlay-test-death")?.addEventListener("click", () => ipc("coach.overlay.test_death"));
   $("btn-overlay-hide")?.addEventListener("click", () => ipc("coach.overlay.hide"));
 
   // Scan archive
@@ -940,8 +1245,25 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  if (typeof renderCoach === "function" && !renderCoach.__wrappedForZeroMatch) {
+    const origRenderCoach = renderCoach;
+    renderCoach = function patchedRenderCoach(data) {
+      origRenderCoach(data);
+      const r = data?.report;
+      const hasMatches = Boolean(r && r.match_count > 0);
+      if (state.activeTab === "live" || state.activeTab === "mechanics") {
+        $("coach-empty")?.classList.add("hidden");
+      }
+      if (!hasMatches && state.activeTab === "mechanics") {
+        renderMechanicsView(null);
+      }
+    };
+    renderCoach.__wrappedForZeroMatch = true;
+  }
+
   refreshOverlayState();
   loadLiveHistory();
   refreshCoach();
+  ipc("coach.suite.ready").catch(() => {});
   setInterval(refreshOverlayState, 5000);
 });

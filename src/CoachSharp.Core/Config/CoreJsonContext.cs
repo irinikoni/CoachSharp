@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using CoachSharp.Core.Demos;
+using CoachSharp.Core.Suite;
 
 namespace CoachSharp.Core.Config;
 
@@ -45,4 +46,6 @@ namespace CoachSharp.Core.Config;
 [JsonSerializable(typeof(List<CoachSessionFatiguePoint>))]
 [JsonSerializable(typeof(CoachDisciplineSummary))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(SuitePointerDto))]
+[JsonSerializable(typeof(SuiteActionDto))]
 public sealed partial class CoreJsonContext : JsonSerializerContext;

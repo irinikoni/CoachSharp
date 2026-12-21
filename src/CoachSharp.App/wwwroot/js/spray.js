@@ -168,9 +168,102 @@ function getIdealCompensation(weapon) {
   };
 }
 
+const SPRAY_AUDIO_KEY = "coachsharp.spray.audio";
+let _sprayAudioCtx = null;
+
+function isSprayAudioEnabled() {
+  if (typeof state !== "undefined" && typeof state.sprayAudioEnabled === "boolean") {
+    return state.sprayAudioEnabled;
+  }
+  let enabled = true;
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SPRAY_AUDIO_KEY) : null;
+    if (raw === "0" || raw === "false") enabled = false;
+  } catch {}
+  if (typeof state !== "undefined") state.sprayAudioEnabled = enabled;
+  return enabled;
+}
+
+function setSprayAudioEnabled(on) {
+  const enabled = Boolean(on);
+  if (typeof state !== "undefined") state.sprayAudioEnabled = enabled;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(SPRAY_AUDIO_KEY, enabled ? "1" : "0");
+  } catch {}
+  return enabled;
+}
+
+function ensureSprayAudioContext() {
+  try {
+    const AudioCtor = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+    if (!AudioCtor) return null;
+    if (!_sprayAudioCtx || _sprayAudioCtx.state === "closed") {
+      _sprayAudioCtx = new AudioCtor();
+    }
+    if (_sprayAudioCtx.state === "suspended" && typeof _sprayAudioCtx.resume === "function") {
+      const p = _sprayAudioCtx.resume();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+    return _sprayAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function playSprayShotTick(bulletNum) {
+  if (!isSprayAudioEnabled()) return;
+  const ac = ensureSprayAudioContext();
+  if (!ac || ac.state === "closed") return;
+  try {
+    const now = ac.currentTime;
+    const isFirst = bulletNum === 1;
+
+    // Low mechanical thump
+    const thump = ac.createOscillator();
+    const thumpGain = ac.createGain();
+    thump.type = "triangle";
+    thump.frequency.setValueAtTime(isFirst ? 195 : 170, now);
+    thump.frequency.exponentialRampToValueAtTime(52, now + 0.044);
+    thumpGain.gain.setValueAtTime(isFirst ? 0.22 : 0.17, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+    thump.connect(thumpGain);
+    thumpGain.connect(ac.destination);
+    thump.start(now);
+    thump.stop(now + 0.055);
+
+    // Crisp transient click for clear RPM pacing
+    const click = ac.createOscillator();
+    const clickGain = ac.createGain();
+    click.type = "square";
+    click.frequency.setValueAtTime(isFirst ? 1850 : 1450, now);
+    click.frequency.exponentialRampToValueAtTime(380, now + 0.012);
+    clickGain.gain.setValueAtTime(isFirst ? 0.075 : 0.055, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+    click.connect(clickGain);
+    clickGain.connect(ac.destination);
+    click.start(now);
+    click.stop(now + 0.018);
+  } catch {}
+}
+
+function renderSprayModeSwitch(activeMode) {
+  const modes = [
+    ["analysis", "Match Analysis"],
+    ["practice", "2D Practice"],
+    ["strafe", "Counter-Strafe"],
+    ["duel", "Peek Duel"],
+    ["entry", "Entry Scenarios"],
+  ];
+  return `
+    <div class="spray-mode-switch" role="tablist">${modes.map(([id, lbl]) => {
+      const on = activeMode === id;
+      return `<button class="spray-mode-btn${on ? " active" : ""}" role="tab" aria-selected="${on ? "true" : "false"}" type="button" data-spray-mode="${id}">${lbl}</button>`;
+    }).join("")}</div>`;
+}
+
 function renderCoachSpray() {
   const wrap = $("coach-spray-wrap");
-  const r = state.coachData?.report;
+  const r = state.coachData?.report || null;
   if (!wrap) return;
   if (state.coachShowIdealSpray === undefined) state.coachShowIdealSpray = true;
   if (state.coachSprayFullMag === undefined) state.coachSprayFullMag = false;
@@ -179,6 +272,38 @@ function renderCoachSpray() {
 
   if (state.coachSprayMode === "practice") {
     renderSprayPractice(wrap, r);
+    return;
+  }
+  if (state.coachSprayMode === "strafe") {
+    renderCounterStrafe(wrap, r);
+    return;
+  }
+  if (state.coachSprayMode === "duel") {
+    if (typeof renderPeekDuelMode === "function") {
+      renderPeekDuelMode(wrap, r);
+    } else {
+      wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("duel")}</div></div><div class="view-empty-hint">Peek Duel mode unavailable.</div>`;
+      wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.coachSprayMode = btn.dataset.sprayMode;
+          renderCoachSpray();
+        });
+      });
+    }
+    return;
+  }
+  if (state.coachSprayMode === "entry") {
+    if (typeof renderEntryScenarioMode === "function") {
+      renderEntryScenarioMode(wrap, r);
+    } else {
+      wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("entry")}</div></div><div class="view-empty-hint">Entry Scenarios mode unavailable.</div>`;
+      wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.coachSprayMode = btn.dataset.sprayMode;
+          renderCoachSpray();
+        });
+      });
+    }
     return;
   }
 
@@ -302,11 +427,7 @@ function renderCoachSpray() {
       `<button class="btn btn-sm${state.coachSprayFullMag ? " btn-sib-active" : ""}" id="btn-spray-full-mag" type="button" title="Toggle 1–${maxUserBullet} vs full mag (1–${idealRef.pts.length})">${state.coachSprayFullMag ? `1–${idealRef.pts.length}` : `1–${maxUserBullet}`}</button>`
     : "";
 
-  const modeSwitch = `
-    <div class="spray-mode-switch" role="tablist">
-      <button class="spray-mode-btn active" type="button" data-spray-mode="analysis">Match Analysis</button>
-      <button class="spray-mode-btn" type="button" data-spray-mode="practice">2D Practice</button>
-    </div>`;
+  const modeSwitch = renderSprayModeSwitch("analysis");
   const commNote = idealRef?.community
     ? `<div class="spray-community-note">Community-sourced CS2 recoil pattern for <strong>${esc(displayName)}</strong>. Approximate path for muscle-memory practice.</div>`
     : "";
@@ -584,11 +705,8 @@ function renderSprayPractice(wrap, r) {
   const bestKey = `${selId}:${distM}`;
   const bestPct = state.sprayBestScores[bestKey] != null ? `${state.sprayBestScores[bestKey].toFixed(0)}%` : "—";
 
-  const modeSwitch = `
-    <div class="spray-mode-switch" role="tablist">
-      <button class="spray-mode-btn" type="button" data-spray-mode="analysis">Match Analysis</button>
-      <button class="spray-mode-btn active" type="button" data-spray-mode="practice">2D Practice</button>
-    </div>`;
+  const modeSwitch = renderSprayModeSwitch("practice");
+  const audioOn = isSprayAudioEnabled();
 
   const pills = keys.map((id) => {
     const p = IDEAL_SPRAY_PATTERNS[id];
@@ -637,6 +755,7 @@ function renderSprayPractice(wrap, r) {
         </label>
         <button class="btn btn-sm${state.sprayGhostGuide ? " btn-sib-active" : ""}" id="btn-spray-ghost" type="button">Ghost</button>
         <button class="btn btn-sm${state.sprayFollowRecoil ? " btn-sib-active" : ""}" id="btn-spray-follow" type="button" title="Mirror CS2 cl_crosshair_recoil">Follow</button>
+        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Toggle synthesized RPM shot cadence audio">${audioOn ? "Audio: On" : "Audio: Off"}</button>
         <button class="btn btn-sm" id="btn-spray-reset" type="button">Reset</button>
       </div>
     </div>
@@ -753,6 +872,7 @@ function renderSprayPractice(wrap, r) {
     const near = errTorso <= nearRadiusDeg;
     const errDeg = Math.min(errTorso, errHead);
     impacts.push({ xDeg, yDeg, errDeg, hit, near, headshot });
+    playSprayShotTick(bulletIdx + 1);
     bulletIdx++;
     updateHud();
   };
@@ -767,7 +887,7 @@ function renderSprayPractice(wrap, r) {
     lastFrameTime = now;
 
     if (firing && now - lastShotTime >= intervalMs) {
-      lastShotTime = now;
+      lastShotTime = now - lastShotTime > intervalMs * 2 ? now : lastShotTime + intervalMs;
       fireBullet();
       recoilKick = 1.0;
     }
@@ -976,6 +1096,7 @@ function renderSprayPractice(wrap, r) {
 
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
+    if (isSprayAudioEnabled()) ensureSprayAudioContext();
     if (!locked) {
       try {
         const res = canvas.requestPointerLock({ unadjustedMovement: true });
@@ -1061,5 +1182,593 @@ function renderSprayPractice(wrap, r) {
     state.sprayFollowRecoil = !state.sprayFollowRecoil;
     renderCoachSpray();
   });
+  wrap.querySelector("#btn-spray-audio")?.addEventListener("click", (e) => {
+    const next = setSprayAudioEnabled(!isSprayAudioEnabled());
+    const btn = e.currentTarget;
+    btn.classList.toggle("btn-sib-active", next);
+    btn.setAttribute("aria-pressed", next ? "true" : "false");
+    btn.textContent = next ? "Audio: On" : "Audio: Off";
+    if (next) {
+      ensureSprayAudioContext();
+      playSprayShotTick(1);
+    }
+  });
   wrap.querySelector("#btn-spray-reset")?.addEventListener("click", resetSpray);
+}
+
+// ==================== COUNTER-STRAFE TRAINER ====================
+
+const SV_FRICTION = 5.2;
+const SV_STOPSPEED = 80;
+const SV_ACCELERATE = 5.5;
+const STRAFE_ACC_THRESHOLD = 0.34;
+const STRAFE_FIXED_DT = 1 / 64;
+
+const STRAFE_WEAPON_SPEEDS = {
+  ak47: 215,
+  m4a1_silencer: 225,
+  m4a1: 225,
+  galilar: 215,
+  famas: 220,
+  aug: 220,
+  sg556: 210,
+  mp9: 240,
+  mac10: 240,
+  mp7: 220,
+  ump45: 230,
+  p90: 230,
+  knife_250: 250,
+};
+
+function getStrafeMaxSpeed(weaponKey) {
+  return STRAFE_WEAPON_SPEEDS[String(weaponKey || "").toLowerCase()] || 215;
+}
+
+function isStrafeAccurate(velocity, maxSpeed) {
+  if (!maxSpeed || maxSpeed <= 0) return true;
+  return Math.abs(velocity) <= maxSpeed * STRAFE_ACC_THRESHOLD + 1e-9;
+}
+
+function stepCounterStrafe(vel, wishDir, maxSpeed, dt, opts) {
+  const friction = opts?.friction ?? SV_FRICTION;
+  const stopSpeed = opts?.stopSpeed ?? SV_STOPSPEED;
+  const accelerate = opts?.accelerate ?? SV_ACCELERATE;
+  const stepDt = Math.max(0, Math.min(0.05, Number(dt) || 0));
+  if (stepDt === 0) return vel;
+
+  let v = Number(vel) || 0;
+  const speed = Math.abs(v);
+  if (speed > 0.1) {
+    const control = speed < stopSpeed ? stopSpeed : speed;
+    const drop = control * friction * stepDt;
+    const newSpeed = Math.max(0, speed - drop);
+    v = (v / speed) * newSpeed;
+  } else {
+    v = 0;
+  }
+
+  const dir = wishDir > 0 ? 1 : wishDir < 0 ? -1 : 0;
+  if (dir !== 0 && maxSpeed > 0) {
+    const currentSpeed = v * dir;
+    const addSpeed = maxSpeed - currentSpeed;
+    if (addSpeed > 0) {
+      const accelSpeed = Math.min(addSpeed, accelerate * stepDt * maxSpeed);
+      v += dir * accelSpeed;
+    }
+  }
+  return Math.abs(v) < 0.05 && dir === 0 ? 0 : v;
+}
+
+function createStrafeTracker() {
+  return {
+    left: false,
+    right: false,
+    vel: 0,
+    moveDir: 0,
+    releaseTime: null,
+    overlapDir: 0,
+    overlapTime: null,
+    lastCycle: null,
+  };
+}
+
+function strafeWishDir(t) {
+  if (t.left && !t.right) return -1;
+  if (t.right && !t.left) return 1;
+  return 0;
+}
+
+function strafeKeyEvent(t, code, isDown, now) {
+  if (code !== "KeyA" && code !== "KeyD") return false;
+  const side = code === "KeyA" ? "left" : "right";
+  const dir = code === "KeyA" ? -1 : 1;
+  if (t[side] === isDown) return false;
+
+  const prevWish = strafeWishDir(t);
+  t[side] = isDown;
+
+  if (isDown) {
+    if (prevWish === 0) {
+      if (t.moveDir !== 0 && dir === -t.moveDir && t.releaseTime != null) {
+        const deltaMs = Math.round(now - t.releaseTime);
+        t.lastCycle = deltaMs <= 1500 ? { deltaMs, ts: now } : null;
+      } else {
+        t.lastCycle = null;
+      }
+      t.moveDir = dir;
+      t.releaseTime = null;
+      t.overlapDir = 0;
+      t.overlapTime = null;
+    } else if (dir === -prevWish) {
+      // Opposite key pressed while original key is still held (early overlap)
+      t.overlapDir = prevWish;
+      t.overlapTime = now;
+      t.releaseTime = null;
+      t.lastCycle = null;
+    }
+  } else if (t.overlapDir !== 0) {
+    if (dir === t.overlapDir) {
+      const deltaMs = Math.round(t.overlapTime - now);
+      t.lastCycle = Math.abs(deltaMs) <= 1500 ? { deltaMs, ts: now } : null;
+      t.moveDir = -dir;
+    }
+    t.overlapDir = 0;
+    t.overlapTime = null;
+    t.releaseTime = null;
+  } else if (t.moveDir === dir) {
+    if (t.lastCycle && now - t.lastCycle.ts > 160) t.lastCycle = null;
+    t.releaseTime = now;
+  }
+  return true;
+}
+
+function strafeClearKeys(t, now) {
+  const changed = t.left || t.right;
+  if (changed && t.moveDir !== 0 && t.releaseTime == null && t.overlapDir === 0) {
+    t.releaseTime = now;
+  }
+  t.left = false;
+  t.right = false;
+  t.overlapDir = 0;
+  t.overlapTime = null;
+  return changed;
+}
+
+function strafeRecordShot(t, maxSpeed, now) {
+  const speed = Math.abs(t.vel);
+  const pct = maxSpeed > 0 ? (speed / maxSpeed) * 100 : 0;
+  const accurate = isStrafeAccurate(speed, maxSpeed);
+  let deltaMs = null;
+  let kind = "idle";
+  let timingText = "Idle";
+
+  if (t.left && t.right) {
+    kind = "simultaneous";
+    timingText = "Overlap (A+D)";
+  } else if (t.lastCycle && now - t.lastCycle.ts <= 1500) {
+    deltaMs = t.lastCycle.deltaMs;
+    kind = deltaMs < 0 ? "overlap" : deltaMs === 0 ? "exact" : "counter";
+    timingText = deltaMs < 0 ? `${deltaMs} ms (overlap)` : deltaMs === 0 ? "0 ms (exact)" : `${deltaMs} ms`;
+  } else if ((t.left || t.right) && speed > 0.1) {
+    kind = "no_tap";
+    timingText = "No counter-tap";
+  } else if (t.releaseTime != null && now - t.releaseTime <= 2000) {
+    kind = "no_tap";
+    timingText = "Coast (no tap)";
+  }
+
+  t.lastCycle = null;
+  if (!t.left && !t.right) t.releaseTime = null;
+
+  return { speed, pct, accurate, deltaMs, kind, timingText, maxSpeed, ts: now };
+}
+
+function buildStrafeSparklineSvg(shots) {
+  const recent = (shots || []).slice(-10);
+  const w = 260;
+  const h = 72;
+  const padX = 10;
+  const padTop = 8;
+  const padBot = 14;
+  const plotH = h - padTop - padBot;
+  const threshY = padTop + plotH * (1 - STRAFE_ACC_THRESHOLD);
+  const slotW = (w - padX * 2) / 10;
+  const barW = Math.max(10, slotW - 6);
+
+  const slots = [];
+  for (let i = 0; i < 10; i++) {
+    const s = recent[i];
+    const x = padX + i * slotW + (slotW - barW) / 2;
+    if (!s) {
+      slots.push(`<rect x="${x.toFixed(1)}" y="${(padTop + plotH - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1" fill="rgba(255,255,255,0.08)"/>`);
+      continue;
+    }
+    const clampedPct = Math.max(0, Math.min(100, s.pct));
+    const bh = Math.max(3, (clampedPct / 100) * plotH);
+    const by = padTop + plotH - bh;
+    const fill = s.accurate ? "#10B981" : "#EF4444";
+    const lbl = `${Math.round(s.speed)} u/s (${s.pct.toFixed(0)}%) · ${s.timingText}`;
+    slots.push(
+      `<g><title>${esc(lbl)}</title>` +
+      `<rect x="${x.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${fill}" fill-opacity="0.88"/>` +
+      `<text x="${(x + barW / 2).toFixed(1)}" y="${(h - 2).toFixed(1)}" text-anchor="middle" font-size="8" fill="#8792A4" font-family="JetBrains Mono, monospace">${Math.round(s.pct)}</text></g>`
+    );
+  }
+
+  return `<svg class="spray-strafe-spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="Last 10 counter-strafe shots as percent of max speed">
+    <line x1="${padX}" y1="${threshY.toFixed(1)}" x2="${w - padX}" y2="${threshY.toFixed(1)}" stroke="rgba(16,185,129,0.75)" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="${w - padX}" y="${(threshY - 2.5).toFixed(1)}" text-anchor="end" font-size="7.5" fill="#10B981" font-family="JetBrains Mono, monospace">34%</text>
+    ${slots.join("")}
+  </svg>`;
+}
+
+function renderCounterStrafe(wrap) {
+  if (!state.strafeStats) {
+    state.strafeStats = { shots: [], currentStreak: 0, bestStreak: 0 };
+  }
+  const stats = state.strafeStats;
+  const speedKey = state.strafeWeaponKey && STRAFE_WEAPON_SPEEDS[state.strafeWeaponKey]
+    ? state.strafeWeaponKey
+    : (state.coachSprayWeapon && STRAFE_WEAPON_SPEEDS[state.coachSprayWeapon] ? state.coachSprayWeapon : "ak47");
+  state.strafeWeaponKey = speedKey;
+  const maxSpeed = getStrafeMaxSpeed(speedKey);
+  const accSpeed = Math.floor(maxSpeed * STRAFE_ACC_THRESHOLD);
+  const audioOn = isSprayAudioEnabled();
+
+  const speedOptions = Object.keys(STRAFE_WEAPON_SPEEDS).map((k) => {
+    const lbl = k === "knife_250" ? "Knife / Max (250 u/s)" : `${IDEAL_SPRAY_PATTERNS[k]?.label || k} (${STRAFE_WEAPON_SPEEDS[k]} u/s)`;
+    return `<option value="${esc(k)}"${k === speedKey ? " selected" : ""}>${esc(lbl)}</option>`;
+  }).join("");
+
+  const displayLabel = speedKey === "knife_250" ? "250 u/s Cap" : (IDEAL_SPRAY_PATTERNS[speedKey]?.label || speedKey);
+
+  wrap.innerHTML = `
+    <div class="spray-toolbar">
+      <div class="bar-group">
+        ${renderSprayModeSwitch("strafe")}
+        <label class="meta-text" for="sel-strafe-wpn">Weapon speed
+          <select id="sel-strafe-wpn" class="select spray-strafe-select">${speedOptions}</select>
+        </label>
+      </div>
+      <div class="bar-group">
+        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Toggle synthesized shot click audio">${audioOn ? "Audio: On" : "Audio: Off"}</button>
+        <button class="btn btn-sm" id="btn-strafe-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="spray-strafe-grid">
+      <div class="spray-strafe-stage" id="spray-strafe-stage" tabindex="0" aria-label="Counter-strafe shot area. Hold A or D, tap opposite key, and left-click to shoot.">
+        <div class="spray-strafe-top">
+          <div class="spray-strafe-keys">
+            <span class="spray-keycap" id="cs-key-a">A</span>
+            <span class="spray-keycap" id="cs-key-d">D</span>
+          </div>
+          <div class="spray-strafe-live">
+            <span class="spray-strafe-vel mono" id="cs-live-vel">0 u/s · 0%</span>
+            <span class="spray-strafe-badge is-ok" id="cs-live-badge">ACCURATE</span>
+          </div>
+        </div>
+        <div class="spray-vel-meter">
+          <div class="spray-vel-track">
+            <div class="spray-vel-zone" style="left:33%;width:34%;"></div>
+            <div class="spray-vel-center"></div>
+            <div class="spray-vel-fill is-ok" id="cs-vel-fill" style="left:50%;width:0%;"></div>
+            <div class="spray-vel-needle is-ok" id="cs-vel-needle" style="left:50%;"></div>
+          </div>
+          <div class="spray-vel-scale mono">
+            <span style="left:0%;">-${maxSpeed}</span>
+            <span class="spray-vel-ok-lbl" style="left:33%;">-${accSpeed}</span>
+            <span style="left:50%;">0</span>
+            <span class="spray-vel-ok-lbl" style="left:67%;">+${accSpeed}</span>
+            <span style="left:100%;">+${maxSpeed}</span>
+          </div>
+        </div>
+        <div class="spray-strafe-last" id="cs-last-shot">
+          <span class="meta-text">Hold <strong>A</strong> or <strong>D</strong>, release &amp; tap opposite key, then Left-Click here to fire.</span>
+        </div>
+      </div>
+      <div class="spray-practice-sidebar">
+        <div class="coach-section-head" style="margin:0;padding-bottom:6px;">
+          <strong class="section-title">${esc(displayLabel)} · Counter-Strafe</strong>
+          <span class="meta-text mono">≤ ${accSpeed} u/s (34%)</span>
+        </div>
+        <div class="spray-stat-grid">
+          <div class="spray-stat-box">
+            <span class="spray-stat-k">Residual Speed</span>
+            <span class="spray-stat-v mono" id="cs-stat-speed">—</span>
+            <span class="meta-text" id="cs-stat-acc" style="font-size:11px;">No shots yet</span>
+          </div>
+          <div class="spray-stat-box">
+            <span class="spray-stat-k">Release → Tap</span>
+            <span class="spray-stat-v mono" id="cs-stat-tap">—</span>
+            <span class="meta-text" id="cs-stat-kind" style="font-size:11px;">Aim for 0 to 80 ms</span>
+          </div>
+          <div class="spray-stat-box">
+            <span class="spray-stat-k">Rolling Avg (10)</span>
+            <span class="spray-stat-v mono" id="cs-stat-avg">—</span>
+            <span class="meta-text mono" id="cs-stat-avg-tap" style="font-size:11px;">Tap: —</span>
+          </div>
+          <div class="spray-stat-box">
+            <span class="spray-stat-k">Streak / Best</span>
+            <span class="spray-stat-v mono" id="cs-stat-streak">${stats.currentStreak} / ${stats.bestStreak}</span>
+            <span class="meta-text" id="cs-stat-total" style="font-size:11px;">${stats.shots.length} shot${stats.shots.length === 1 ? "" : "s"}</span>
+          </div>
+        </div>
+        <div class="spray-stat-box">
+          <div class="spray-strafe-spark-head">
+            <span class="spray-stat-k">Last 10 Shots (% Max Speed)</span>
+            <span class="meta-text mono" style="font-size:10.5px;">green ≤ 34%</span>
+          </div>
+          <div id="cs-spark-wrap">${buildStrafeSparklineSvg(stats.shots)}</div>
+        </div>
+        <div class="meta-text" style="font-size:11px;line-height:1.4;">
+          <strong>Physics:</strong> <code>sv_friction ${SV_FRICTION}</code>, <code>sv_stopspeed ${SV_STOPSPEED}</code>, <code>sv_accelerate ${SV_ACCELERATE}</code> (64 Hz substeps).
+        </div>
+      </div>
+    </div>`;
+
+  const stage = wrap.querySelector("#spray-strafe-stage");
+  const keyAEl = wrap.querySelector("#cs-key-a");
+  const keyDEl = wrap.querySelector("#cs-key-d");
+  const liveVelEl = wrap.querySelector("#cs-live-vel");
+  const liveBadgeEl = wrap.querySelector("#cs-live-badge");
+  const fillEl = wrap.querySelector("#cs-vel-fill");
+  const needleEl = wrap.querySelector("#cs-vel-needle");
+  const lastShotEl = wrap.querySelector("#cs-last-shot");
+  const statSpeedEl = wrap.querySelector("#cs-stat-speed");
+  const statAccEl = wrap.querySelector("#cs-stat-acc");
+  const statTapEl = wrap.querySelector("#cs-stat-tap");
+  const statKindEl = wrap.querySelector("#cs-stat-kind");
+  const statAvgEl = wrap.querySelector("#cs-stat-avg");
+  const statAvgTapEl = wrap.querySelector("#cs-stat-avg-tap");
+  const statStreakEl = wrap.querySelector("#cs-stat-streak");
+  const statTotalEl = wrap.querySelector("#cs-stat-total");
+  const sparkWrapEl = wrap.querySelector("#cs-spark-wrap");
+
+  const tracker = createStrafeTracker();
+  let rafId = 0;
+  let lastFrame = 0;
+  let accum = 0;
+
+  const isModeActive = () =>
+    state.coachSprayMode === "strafe" && (state.activeTab === undefined || state.activeTab === "mechanics") && !document.hidden;
+
+  const isEditable = (el) => {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(el.isContentEditable);
+  };
+
+  const renderLive = () => {
+    const speed = Math.abs(tracker.vel);
+    const pct = maxSpeed > 0 ? Math.min(100, (speed / maxSpeed) * 100) : 0;
+    const acc = isStrafeAccurate(speed, maxSpeed);
+    const norm = maxSpeed > 0 ? Math.max(-1, Math.min(1, tracker.vel / maxSpeed)) : 0;
+    const leftPct = norm < 0 ? 50 + norm * 50 : 50;
+    const widthPct = Math.abs(norm) * 50;
+    const needlePct = 50 + norm * 50;
+
+    keyAEl?.classList.toggle("active", tracker.left);
+    keyDEl?.classList.toggle("active", tracker.right);
+    if (liveVelEl) liveVelEl.textContent = `${Math.round(speed)} u/s · ${pct.toFixed(0)}%`;
+    if (liveBadgeEl) {
+      liveBadgeEl.textContent = acc ? "ACCURATE" : "MOVING";
+      liveBadgeEl.classList.toggle("is-ok", acc);
+      liveBadgeEl.classList.toggle("is-err", !acc);
+    }
+    if (fillEl) {
+      fillEl.style.left = `${leftPct.toFixed(2)}%`;
+      fillEl.style.width = `${widthPct.toFixed(2)}%`;
+      fillEl.classList.toggle("is-ok", acc);
+      fillEl.classList.toggle("is-err", !acc);
+    }
+    if (needleEl) {
+      needleEl.style.left = `${needlePct.toFixed(2)}%`;
+      needleEl.classList.toggle("is-ok", acc);
+      needleEl.classList.toggle("is-err", !acc);
+    }
+  };
+
+  const renderStats = () => {
+    const shots = stats.shots;
+    const last = shots.length ? shots[shots.length - 1] : null;
+    if (statSpeedEl) {
+      statSpeedEl.textContent = last ? `${Math.round(last.speed)} u/s` : "—";
+      statSpeedEl.style.color = last ? (last.accurate ? "var(--ok)" : "var(--err)") : "";
+    }
+    if (statAccEl) {
+      statAccEl.textContent = last
+        ? `${last.pct.toFixed(1)}% · ${last.accurate ? "Accurate" : "Inaccurate"}`
+        : "No shots yet";
+    }
+    if (statTapEl) statTapEl.textContent = last ? last.timingText : "—";
+    if (statKindEl) {
+      statKindEl.textContent = !last
+        ? "Aim for 0 to 80 ms"
+        : last.kind === "counter"
+          ? "Release to opposite tap"
+          : last.kind === "overlap"
+            ? "Opposite pressed early"
+            : last.kind === "exact"
+              ? "Same-frame swap"
+              : last.kind === "simultaneous"
+                ? "A and D held together"
+                : last.kind === "no_tap"
+                  ? "Tap opposite key to stop"
+                  : "Stationary shot";
+    }
+    const recent = shots.slice(-10);
+    if (recent.length) {
+      const avgSpeed = recent.reduce((s, x) => s + x.speed, 0) / recent.length;
+      const avgPct = recent.reduce((s, x) => s + x.pct, 0) / recent.length;
+      const timed = recent.filter((x) => x.deltaMs != null);
+      const avgTap = timed.length ? timed.reduce((s, x) => s + x.deltaMs, 0) / timed.length : null;
+      if (statAvgEl) statAvgEl.textContent = `${Math.round(avgSpeed)} u/s`;
+      if (statAvgTapEl) statAvgTapEl.textContent = `${avgPct.toFixed(0)}% · Tap: ${avgTap != null ? `${Math.round(avgTap)} ms` : "—"}`;
+    } else {
+      if (statAvgEl) statAvgEl.textContent = "—";
+      if (statAvgTapEl) statAvgTapEl.textContent = "Tap: —";
+    }
+    if (statStreakEl) statStreakEl.textContent = `${stats.currentStreak} / ${stats.bestStreak}`;
+    if (statTotalEl) statTotalEl.textContent = `${shots.length} shot${shots.length === 1 ? "" : "s"}`;
+    if (sparkWrapEl) sparkWrapEl.innerHTML = buildStrafeSparklineSvg(shots);
+    if (lastShotEl) {
+      if (!last) {
+        lastShotEl.innerHTML = `<span class="meta-text">Hold <strong>A</strong> or <strong>D</strong>, release &amp; tap opposite key, then Left-Click here to fire.</span>`;
+      } else {
+        const badgeCls = last.accurate ? "is-ok" : "is-err";
+        lastShotEl.innerHTML = `<span class="spray-strafe-badge ${badgeCls}">${last.accurate ? "ACCURATE" : "INACCURATE"}</span>` +
+          `<span class="mono"><strong>${Math.round(last.speed)} u/s</strong> (${last.pct.toFixed(1)}%)</span>` +
+          `<span class="meta-text mono">${esc(last.timingText)}</span>`;
+      }
+    }
+  };
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const tick = (now) => {
+    if (!isModeActive()) {
+      stopLoop();
+      return;
+    }
+    const dt = lastFrame ? Math.min(0.05, Math.max(0, (now - lastFrame) / 1000)) : STRAFE_FIXED_DT;
+    lastFrame = now;
+    accum += dt;
+    const wish = strafeWishDir(tracker);
+    while (accum >= STRAFE_FIXED_DT) {
+      tracker.vel = stepCounterStrafe(tracker.vel, wish, maxSpeed, STRAFE_FIXED_DT);
+      accum -= STRAFE_FIXED_DT;
+    }
+    renderLive();
+    if (tracker.vel === 0 && wish === 0) {
+      accum = 0;
+      stopLoop();
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const ensureLoop = () => {
+    if (rafId || !isModeActive()) return;
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const onKeyDown = (e) => {
+    if (!isModeActive() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isEditable(e.target) || isEditable(document.activeElement)) return;
+    if (strafeKeyEvent(tracker, e.code, true, performance.now())) {
+      renderLive();
+      ensureLoop();
+    }
+  };
+
+  const onKeyUp = (e) => {
+    if (!isModeActive()) return;
+    if (strafeKeyEvent(tracker, e.code, false, performance.now())) {
+      renderLive();
+      ensureLoop();
+    }
+  };
+
+  const releaseAllKeys = () => {
+    if (strafeClearKeys(tracker, performance.now())) {
+      renderLive();
+      if (tracker.vel !== 0) ensureLoop();
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      stopLoop();
+      strafeClearKeys(tracker, performance.now());
+      tracker.vel = 0;
+      tracker.moveDir = 0;
+      tracker.releaseTime = null;
+      tracker.lastCycle = null;
+      accum = 0;
+      renderLive();
+    }
+  };
+
+  const onStageMouseDown = (e) => {
+    if (e.button !== 0 || !isModeActive()) return;
+    stage?.focus();
+    const rec = strafeRecordShot(tracker, maxSpeed, performance.now());
+    stats.shots.push(rec);
+    if (stats.shots.length > 200) stats.shots.shift();
+    if (rec.accurate) {
+      stats.currentStreak++;
+      if (stats.currentStreak > stats.bestStreak) stats.bestStreak = stats.currentStreak;
+    } else {
+      stats.currentStreak = 0;
+    }
+    playSprayShotTick(1);
+    renderStats();
+  };
+
+  renderLive();
+  renderStats();
+
+  wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.coachSprayMode = btn.dataset.sprayMode;
+      renderCoachSpray();
+    });
+  });
+  wrap.querySelector("#sel-strafe-wpn")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    state.strafeWeaponKey = val;
+    if (IDEAL_SPRAY_PATTERNS[val]) state.coachSprayWeapon = val;
+    renderCoachSpray();
+  });
+  wrap.querySelector("#btn-spray-audio")?.addEventListener("click", (e) => {
+    const next = setSprayAudioEnabled(!isSprayAudioEnabled());
+    const btn = e.currentTarget;
+    btn.classList.toggle("btn-sib-active", next);
+    btn.setAttribute("aria-pressed", next ? "true" : "false");
+    btn.textContent = next ? "Audio: On" : "Audio: Off";
+    if (next) {
+      ensureSprayAudioContext();
+      playSprayShotTick(1);
+    }
+  });
+  wrap.querySelector("#btn-strafe-reset")?.addEventListener("click", () => {
+    stopLoop();
+    strafeClearKeys(tracker, performance.now());
+    stats.shots = [];
+    stats.currentStreak = 0;
+    stats.bestStreak = 0;
+    tracker.vel = 0;
+    tracker.moveDir = 0;
+    tracker.releaseTime = null;
+    tracker.overlapDir = 0;
+    tracker.overlapTime = null;
+    tracker.lastCycle = null;
+    renderLive();
+    renderStats();
+  });
+
+  if (state.activeTab === undefined || state.activeTab === "mechanics") {
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", releaseAllKeys);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    stage?.addEventListener("mousedown", onStageMouseDown);
+
+    _cleanupSprayTrainer = () => {
+      stopLoop();
+      strafeClearKeys(tracker, performance.now());
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", releaseAllKeys);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stage?.removeEventListener("mousedown", onStageMouseDown);
+      _cleanupSprayTrainer = null;
+    };
+  }
 }

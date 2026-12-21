@@ -45,6 +45,9 @@
           <span id="autoimport-status-text">Demo sync checking…</span>
         </span>
         <div class="win-controls" aria-label="Window controls">
+          <button class="win-btn" id="btn-win-tray" title="Hide to tray" aria-label="Hide to tray">
+            <svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 2v5.2M3.8 5.2L6 7.5l2.2-2.3M2 9.5h8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
           <button class="win-btn" id="btn-win-min" title="Minimize" aria-label="Minimize">
             <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1.5" y="5.5" width="9" height="1" fill="currentColor"/></svg>
           </button>
@@ -152,42 +155,6 @@
           </div>
         </section>
 
-        <!-- MECHANICS -->
-        <section id="view-mechanics" class="view">
-          <div id="mech-pane-spray" class="mech-pane coach-section-panel">
-            <div id="coach-spray-wrap" class="coach-spray-wrap"></div>
-          </div>
-
-          <div class="mech-bottom-grid">
-            <div id="mech-pane-weapons" class="mech-pane coach-section-panel">
-              <div class="coach-section-head">
-                <strong class="section-title">Weapon Breakdown</strong>
-                <span class="meta-text">Click a spray weapon to inspect its pull-down path</span>
-              </div>
-              <div class="table-wrap">
-                <table class="hl-table" id="mech-weapons-table">
-                  <thead id="mech-weapons-head"></thead>
-                  <tbody id="mech-weapons-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div id="mech-pane-aim" class="mech-pane">
-              <div class="mech-aim-grid">
-                <div class="coach-section-panel">
-                  <div class="coach-section-head">
-                    <strong class="section-title">Hit Regions &amp; Ranges</strong>
-                  </div>
-                  <div id="coach-breakdowns" class="coach-breakdowns"></div>
-                </div>
-                <div class="coach-section-panel">
-                  <div id="mech-benchmarks-wrap"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- TACTICS -->
         <section id="view-tactics" class="view">
           <div class="subtab-strip" id="tactics-subtabs">
@@ -221,6 +188,42 @@
         </section>
       </div>
 
+      <!-- MECHANICS (Always unlocked even with 0 scanned demos) -->
+      <section id="view-mechanics" class="view">
+        <div id="mech-pane-spray" class="mech-pane coach-section-panel">
+          <div id="coach-spray-wrap" class="coach-spray-wrap"></div>
+        </div>
+
+        <div class="mech-bottom-grid">
+          <div id="mech-pane-weapons" class="mech-pane coach-section-panel">
+            <div class="coach-section-head">
+              <strong class="section-title">Weapon Breakdown</strong>
+              <span class="meta-text">Click a spray weapon to inspect its pull-down path</span>
+            </div>
+            <div class="table-wrap">
+              <table class="hl-table" id="mech-weapons-table">
+                <thead id="mech-weapons-head"></thead>
+                <tbody id="mech-weapons-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="mech-pane-aim" class="mech-pane">
+            <div class="mech-aim-grid">
+              <div class="coach-section-panel">
+                <div class="coach-section-head">
+                  <strong class="section-title">Hit Regions &amp; Ranges</strong>
+                </div>
+                <div id="coach-breakdowns" class="coach-breakdowns"></div>
+              </div>
+              <div class="coach-section-panel">
+                <div id="mech-benchmarks-wrap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- LIVE (Always visible even with 0 scanned demos) -->
       <section id="view-live" class="view">
         <div class="live-grid">
@@ -230,6 +233,7 @@
               <span class="meta-text mono" id="live-feed-count">0 rounds</span>
             </div>
             <div id="live-tilt-banner" class="live-tilt-banner hidden"></div>
+            <div id="live-status-card" class="live-status-card hidden"></div>
             <div class="live-feed-list" id="live-round-feed">
               <div class="view-empty-hint">Waiting for CS2 rounds via GSI (port 30078). Round mistakes appear here as each round ends.</div>
             </div>
@@ -257,9 +261,17 @@
                 </div>
               </div>
               <div class="setting-row">
+                <label for="btn-freezetime-tip-toggle">Freezetime tip</label>
+                <div class="setting-ctrl">
+                  <button class="btn btn-sm btn-primary" id="btn-freezetime-tip-toggle" type="button">Tips: ON</button>
+                </div>
+              </div>
+              <div class="setting-row">
                 <label>Preview</label>
                 <div class="setting-ctrl">
-                  <button class="btn btn-sm" id="btn-overlay-test" type="button">Test</button>
+                  <button class="btn btn-sm" id="btn-overlay-test" type="button" title="Preview end-of-round mistake overlay">Test</button>
+                  <button class="btn btn-sm" id="btn-overlay-test-buy" type="button" title="Preview buy-phase spend overlay">Buy</button>
+                  <button class="btn btn-sm" id="btn-overlay-test-death" type="button" title="Preview post-death summary overlay">Death</button>
                   <button class="btn btn-sm" id="btn-overlay-hide" type="button">Hide</button>
                 </div>
               </div>
@@ -268,6 +280,14 @@
             <div class="settings-card">
               <div class="settings-card-head">
                 <strong>Companion Status</strong>
+              </div>
+              <div class="setting-row">
+                <label>Display / CS2</label>
+                <div class="setting-ctrl meta-text mono" id="ov-display-detail">—</div>
+              </div>
+              <div class="setting-row">
+                <label>Overlay hotkey</label>
+                <div class="setting-ctrl meta-text mono" id="ov-hotkey-detail">—</div>
               </div>
               <div class="setting-row">
                 <label>GSI listener</label>
@@ -310,17 +330,20 @@
         <div class="help-item"><strong>Shared Archive &amp; DB:</strong> Reads directly from ClipSharp's <code>matches.db</code> and configured demo archive. Scanning here updates both apps.</div>
         <div class="help-item"><strong>Standalone Auto-Import:</strong> When ClipSharp is not detected on this PC (PID, mutex, AppData, exe, or registry), CoachSharp watches CS2's <code>replays/</code> folder, backs up new <code>.dem</code> files, and parses them automatically.</div>
         <div class="help-item"><strong>End-of-Round Overlay (VAC-Safe):</strong> Uses CS2 Game State Integration (GSI) on loopback port <code>30078</code> and a click-through native Win32 window. Zero memory reading or game injection.</div>
-        <div class="help-item"><strong>Buy-Menu Safe:</strong> Shows when a round ends (<code>over</code>) in a screen corner and hides immediately when <code>freezetime</code> or <code>live</code> begins.</div>
+        <div class="help-item"><strong>Safe-Zone Placement:</strong> Automatically detects monitor DPI and CS2 viewport to place buy-phase spend coaching, post-death summaries, and round-end cards outside active CS2 HUD zones.</div>
       </div>
     </div>
   </div>
 
+  <div id="post-match-card" class="post-match-card hidden" role="status" aria-live="polite"></div>
   <div id="spark-tooltip" class="spark-tooltip hidden" role="tooltip"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="js/coach-app.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/trends.js"></script>
+  <script src="js/source2-sim.js"></script>
+  <script src="js/practice-modes.js"></script>
   <script src="js/spray.js"></script>
   <script src="js/coach-extra.js"></script>
   <script src="js/coach.js"></script>
