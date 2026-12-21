@@ -30,6 +30,7 @@ internal sealed class CoachCompanionWindow : IDisposable
     private const uint WS_VISIBLE = 0x10000000;
     private const int WM_DESTROY = 0x0002;
     private const int WM_SIZE = 0x0005;
+    private const int WM_ACTIVATE = 0x0006;
     private const int WM_CLOSE = 0x0010;
     private const int WM_SHOWWINDOW = 0x0018;
     private const int WM_GETMINMAXINFO = 0x0024;
@@ -137,8 +138,6 @@ internal sealed class CoachCompanionWindow : IDisposable
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandleW(string? name);
-    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool K32EmptyWorkingSet(IntPtr hProcess);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern ushort RegisterClassExW(ref WNDCLASSEXW wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowExW(uint exStyle, string cls, string title, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
@@ -172,6 +171,7 @@ internal sealed class CoachCompanionWindow : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool AppendMenuW(IntPtr hMenu, uint uFlags, UIntPtr uIDNewItem, string? lpNewItem);
     [DllImport("user32.dll")] private static extern uint TrackPopupMenuEx(IntPtr hMenu, uint uFlags, int x, int y, IntPtr hWnd, IntPtr lptpm);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyMenu(IntPtr hMenu);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool Shell_NotifyIconW(uint dwMessage, ref NOTIFYICONDATAW lpData);
@@ -184,7 +184,10 @@ internal sealed class CoachCompanionWindow : IDisposable
     private readonly Cs2GsiListener _gsi = new();
     private readonly GsiRoundCoach _roundCoach = new();
     private readonly OverlayWindow _overlay = new();
-    private readonly WebView2Host _webView = new();
+    private WebView2Host _webView = new();
+    private bool _webViewStarted;
+    private bool _webViewWasClosed;
+    private string _wwwDir = "";
     private readonly LocalDemoWatcherService _watcher;
     private readonly CoachIpcHandler _ipc;
     private readonly object _liveGate = new();
@@ -273,8 +276,8 @@ internal sealed class CoachCompanionWindow : IDisposable
 
     public unsafe int Run()
     {
-        var wwwDir = ExtractWwwroot();
-        LoadAppIcons(wwwDir);
+        _wwwDir = ExtractWwwroot();
+        LoadAppIcons(_wwwDir);
 
         var hInst = GetModuleHandleW(null);
         fixed (char* pClass = WindowClassName)
@@ -336,15 +339,7 @@ internal sealed class CoachCompanionWindow : IDisposable
         SuiteBridge.WritePointer();
         StartSuiteEventListeners();
 
-        var userData = Path.Combine(CoachPaths.GetCoachDataDir(), "webview2");
-        _webView.Initialize(_hwnd, userData, OnWebMessage, () =>
-        {
-            _webViewReadyForSuite = false;
-            _webView.ConfigureSettings(allowDevToolsAndMenus: false);
-            _webView.SetVirtualHostNameToFolderMapping(AppHost, wwwDir);
-            _webView.Navigate($"https://{AppHost}/index.html");
-            ResizeWebView();
-        }, err => SafeLog.Error($"CoachSharp WebView2 error: {err}"));
+        EnsureWebView();
 
         while (GetMessageW(out var msg, IntPtr.Zero, 0, 0))
         {
@@ -352,6 +347,38 @@ internal sealed class CoachCompanionWindow : IDisposable
             DispatchMessageW(ref msg);
         }
         return 0;
+    }
+
+    private void EnsureWebView()
+    {
+        if (_webViewStarted || _disposed || _hwnd == IntPtr.Zero) return;
+        _webViewStarted = true;
+        var userData = Path.Combine(CoachPaths.GetCoachDataDir(), "webview2");
+        _webView.Initialize(_hwnd, userData, OnWebMessage, () =>
+        {
+            _webViewReadyForSuite = false;
+            _webView.ConfigureSettings(allowDevToolsAndMenus: false);
+            _webView.SetVirtualHostNameToFolderMapping(AppHost, _wwwDir);
+            _webView.Navigate($"https://{AppHost}/index.html" + (_webViewWasClosed ? "?resume=1" : ""));
+            ResizeWebView();
+        }, err =>
+        {
+            SafeLog.Error($"CoachSharp WebView2 error: {err}");
+            PostUi(CloseWebView); // start fresh the next time the window is shown
+        });
+    }
+
+    /// <summary>
+    /// Closes the embedded browser while in the tray, so it uses no memory during a match. The overlay,
+    /// GSI listener and demo watcher are native and keep running; messages to the page are dropped.
+    /// </summary>
+    private void CloseWebView()
+    {
+        _webView.Dispose();
+        _webView = new WebView2Host();
+        _webViewStarted = false;
+        _webViewReadyForSuite = false;
+        _webViewWasClosed = true;
     }
 
     private void ApplyGsiSettings()
@@ -894,8 +921,8 @@ internal sealed class CoachCompanionWindow : IDisposable
         SaveBounds();
         _hiddenToTray = true;
         ShowWindow(_hwnd, SW_HIDE);
-        _webView.SetLowMemoryUsage(true);
-        TrimWorkingSet();
+        CloseWebView();
+        MemoryTrim.Run();
     }
 
     private void ShowFromTray()
@@ -903,16 +930,21 @@ internal sealed class CoachCompanionWindow : IDisposable
         if (_disposed || _hwnd == IntPtr.Zero) return;
         bool wasHidden = _hiddenToTray;
         _hiddenToTray = false;
-        _webView.SetLowMemoryUsage(false);
         ShowWindow(_hwnd, IsZoomed(_hwnd) ? SW_MAXIMIZE : (IsIconic(_hwnd) ? SW_RESTORE : SW_SHOW));
         SetForegroundWindow(_hwnd);
+        EnsureWebView();
         ResizeWebView();
         if (wasHidden) NotifyOverlayStateChanged();
     }
 
-    private static void TrimWorkingSet()
+    /// <summary>Reopens the page when something other than the tray icon shows the window.</summary>
+    private void OnShownFromTray()
     {
-        try { _ = K32EmptyWorkingSet(GetCurrentProcess()); } catch { }
+        if (!_hiddenToTray) return;
+        _hiddenToTray = false;
+        // A second launch shows this window from its own process, and WebView2 cannot be created
+        // inside such a cross-process call, so do it from the message queue.
+        PostUi(EnsureWebView);
     }
 
     private void ShowTrayMenu()
@@ -1153,8 +1185,19 @@ internal sealed class CoachCompanionWindow : IDisposable
                 case WM_NCACTIVATE:
                     return (IntPtr)1;
                 case WM_SIZE:
-                    self.ResizeWebView();
+                {
+                    bool minimized = (wParam.ToInt64() & 0xFFFF) == 1; // SIZE_MINIMIZED
+                    self._webView.SetVisible(!minimized);
+                    self._webView.SetLowMemoryUsage(minimized);
+                    if (!minimized) self.ResizeWebView(); // minimized is reported as 0x0; keep the layout for restore
                     return IntPtr.Zero;
+                }
+                case WM_ACTIVATE:
+                    bool active = (wParam.ToInt64() & 0xFFFF) != 0;
+                    self._webView.SetLowMemoryUsage(!active);
+                    // Restoring a minimized window sends no WM_SHOWWINDOW; the tray menu activates it while hidden.
+                    if (active && IsWindowVisible(hwnd)) self.OnShownFromTray();
+                    break;
                 case WM_GETMINMAXINFO:
                 {
                     var mmi = (MINMAXINFO*)lParam;
@@ -1186,12 +1229,7 @@ internal sealed class CoachCompanionWindow : IDisposable
                     return IntPtr.Zero;
                 }
                 case WM_SHOWWINDOW:
-                    if (wParam != IntPtr.Zero && self._hiddenToTray)
-                    {
-                        self._hiddenToTray = false;
-                        self._webView.SetLowMemoryUsage(false);
-                        self.NotifyOverlayStateChanged();
-                    }
+                    if (wParam != IntPtr.Zero) self.OnShownFromTray();
                     break;
                 case WM_HOTKEY:
                     if (wParam.ToInt32() == HOTKEY_ID_OVERLAY)

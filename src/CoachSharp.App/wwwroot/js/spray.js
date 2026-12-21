@@ -332,7 +332,6 @@ function renderSprayModeSwitch(activeMode) {
     ["practice", "2D Practice"],
     ["strafe", "Counter-Strafe"],
     ["duel", "Peek Duel"],
-    ["entry", "Entry Scenarios"],
   ];
   return `
     <div class="spray-mode-switch" role="tablist">${modes.map(([id, lbl]) => {
@@ -363,20 +362,6 @@ function renderCoachSpray() {
       renderPeekDuelMode(wrap, r);
     } else {
       wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("duel")}</div></div><div class="view-empty-hint">Peek Duel mode unavailable.</div>`;
-      wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.coachSprayMode = btn.dataset.sprayMode;
-          renderCoachSpray();
-        });
-      });
-    }
-    return;
-  }
-  if (state.coachSprayMode === "entry") {
-    if (typeof renderEntryScenarioMode === "function") {
-      renderEntryScenarioMode(wrap, r);
-    } else {
-      wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("entry")}</div></div><div class="view-empty-hint">Entry Scenarios mode unavailable.</div>`;
       wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.coachSprayMode = btn.dataset.sprayMode;

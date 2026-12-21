@@ -4,12 +4,12 @@
   <p><strong>Offline CS2 coaching companion, Source 2 mechanics trainer, and VAC-safe GSI overlay for Windows and Linux.</strong></p>
   <p>
     <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64-1f2937?style=flat-square&labelColor=0b0e14" alt="Platform" />
-    <img src="https://img.shields.io/badge/ui-Avalonia%20Skia-f59e0b?style=flat-square&labelColor=0b0e14" alt="UI" />
+    <img src="https://img.shields.io/badge/ui-WebView2%20%2F%20Avalonia-f59e0b?style=flat-square&labelColor=0b0e14" alt="UI" />
     <img src="https://img.shields.io/badge/build-Native%20AOT-f59e0b?style=flat-square&labelColor=0b0e14" alt="Build" />
-    <img src="https://img.shields.io/badge/exe-19.1%20MB%20(AOT)-10b981?style=flat-square&labelColor=0b0e14" alt="EXE Size" />
+    <img src="https://img.shields.io/badge/exe-20.7%20MB%20(AOT)-10b981?style=flat-square&labelColor=0b0e14" alt="EXE Size" />
     <img src="https://img.shields.io/badge/runtime-none-10b981?style=flat-square&labelColor=0b0e14" alt="Runtime" />
-    <img src="https://img.shields.io/badge/footprint-%3C20%20MB%20%7C%20~60--90%20MB%20RAM-10b981?style=flat-square&labelColor=0b0e14" alt="Footprint" />
-    <img src="https://img.shields.io/badge/tests-555%20passing-38bdf8?style=flat-square&labelColor=0b0e14" alt="Tests" />
+    <img src="https://img.shields.io/badge/footprint-%3C21%20MB%20%7C%20~60--90%20MB%20RAM-10b981?style=flat-square&labelColor=0b0e14" alt="Footprint" />
+    <img src="https://img.shields.io/badge/tests-562%20passing-38bdf8?style=flat-square&labelColor=0b0e14" alt="Tests" />
     <img src="https://img.shields.io/badge/overlay-VAC--safe%20GSI-38bdf8?style=flat-square&labelColor=0b0e14" alt="Overlay" />
     <img src="https://img.shields.io/badge/license-MIT-94a3b8?style=flat-square&labelColor=0b0e14" alt="License" />
   </p>
@@ -24,10 +24,10 @@
 </p>
 
 <details>
-  <summary><strong>More previews (Entry Scenarios, 2D Spray Trainer &amp; Multi-Level Maps)</strong></summary>
+  <summary><strong>More previews (Peek Duel, 2D Spray Trainer &amp; Multi-Level Maps)</strong></summary>
   <br />
-  <p><strong>SVG Entry Scenarios (Source 2 W/A/S/D Movement, Occlusion &amp; Premier/Faceit Rank Benchmarks)</strong></p>
-  <img src="docs/screenshots/emu-entry.png" alt="CoachSharp Entry Scenarios view showing Mirage A Ramp SVG arena, Source 2 movement HUD, and Premier/Faceit rank benchmark card" width="100%" />
+  <p><strong>Peek Duel (Source 2 W/A/S/D Movement, Moving Bots &amp; Premier/Faceit Rank Benchmarks)</strong></p>
+  <img src="docs/screenshots/emu-duel.png" alt="CoachSharp Peek Duel view showing a bot peeking from cover, Source 2 movement HUD, and Premier/Faceit rank benchmark card" width="100%" />
   <br /><br />
   <p><strong>2D Spray Practice Trainer (Pointer Lock, 12 Weapons &amp; RPM Cadence Audio)</strong></p>
   <img src="docs/screenshots/emu-mechanics.png" alt="CoachSharp Mechanics view with Pointer Lock 2D spray trainer, Ghost Guide, and weapon breakdown" width="100%" />
@@ -49,7 +49,7 @@
 ## What is inside
 **Home** puts your six core pillars (`Aim`, `Movement`, `Spray`, `Utility`, `Opening`, `Teamplay`), recent Form & Trends sparklines, a **Latest Session Rollup** strip (games within 2 hours), your latest 5 matches (expandable to full history), and match-backed Focus Drills on one screen. Clicking any match opens a Leetify-style **Match Summary Drawer** with one of 17 result-aware role badges (`The Carry`, `Tragic Carry`, `The Closer`, `Entry Fragger`, `Sharpshooter`, `Headhunter`, `Utility Master`, `The Anchor`, `The Trader`, `Support`, `Eco Demon`, `Glass Cannon`, `Second-Half Spike`, `Late Fade`, `Full Belt`, `Passenger`, `Off Game`, or `Flex`), dry CS taglines, rolling-average deltas, selectable Premier/Faceit **Tier Benchmark Arrows**, an **H1 vs H2 split**, and a **Pre-Round Utility Belt** breakdown.
 
-**Mechanics** packs five offline drills built on Source 2 numbers. The 2D Spray Practice Trainer uses raw Pointer Lock (`unadjustedMovement: true`) synced to your exact CS2 sensitivity and crosshair, visual recoil, a Ghost Guide, 12 weapon patterns (3 measured on CS2 `1.41.9.0`, 9 community-sourced with a clear label), distance-scaled targets, and a 3-layer **procedural Web Audio gunshot synth** (`WaveShaperNode` soft clipping tuned across 14 weapons with zero ripped Valve files). **Counter-Strafe** simulates Source 2 ground friction (`SV_FRICTION=5.2`, `SV_STOPSPEED=80`, `SV_ACCELERATE=5.5`, `<= 34%` accuracy zone) and tracks release-to-tap ms plus streaks. **Peek Duel** pits you against moving targets (`wide`, `jiggle`, `crouch`, `ferrari` peeks) from cover-occluded spawns. **Entry Scenarios** drops you into 5 detailed top-down SVG arenas with beveled hatched cover and site brackets (`Mirage A Ramp`, `Dust2 Long Doors`, `Inferno Banana B`, `Anubis A Main`, `Nuke Ramp`, 3 CT off-angles each) where the enemy stays hidden until line-of-sight clears, using 100 HP + armor/helmet damage and comparing your reaction and TTK against 8 Premier Elo (`5,000`-`28,000+`) and Faceit (`Lvl 1-2` to `Lvl 10 2600+`) tiers.
+**Mechanics** packs three offline drills built on Source 2 numbers. The 2D Spray Practice Trainer uses raw Pointer Lock (`unadjustedMovement: true`) synced to your exact CS2 sensitivity and crosshair, visual recoil, a Ghost Guide, 12 weapon patterns (3 measured on CS2 `1.41.9.0`, 9 community-sourced with a clear label), distance-scaled targets, and a 3-layer **procedural Web Audio gunshot synth** (`WaveShaperNode` soft clipping tuned across 14 weapons with zero ripped Valve files). **Counter-Strafe** simulates Source 2 ground friction (`SV_FRICTION=5.2`, `SV_STOPSPEED=80`, `SV_ACCELERATE=5.5`, `<= 34%` accuracy zone) and tracks release-to-tap ms plus streaks. **Peek Duel** pits you against moving targets (`wide`, `jiggle`, `crouch`, `ferrari` peeks) from cover-occluded spawns, using 100 HP + armor/helmet damage and comparing your reaction and TTK against 8 Premier Elo (`5,000`-`28,000+`) and Faceit (`Lvl 1-2` to `Lvl 10 2600+`) tiers.
 
 **Maps** pairs a faded CS2 map art rail with zoomable `1024x1024` depot radars (`1x-5x`), including `de_nuke_lower.webp` and `de_vertigo_lower.webp` with an `All | Upper | Lower` Z-layer switch. Toggle `Kill`, `Death`, `Flash`, `Smoke`, and interactive **SVG Smoke Lineups** arcs (`Mirage`, `Dust2`, `Inferno`, `Anubis`, `Nuke`) straight from the legend, click any dot to inspect the killer sightline and tactical note, or hit **Watch Death (6s)** to queue a 5-second no-blur review clip in ClipSharp. **Tactics -> Utility** also adds a per-map **Pre-Round Utility Belt Audit** ranking where you die with the most unspent nades.
 
@@ -62,7 +62,7 @@
 | Tab | What it covers | Needs CS2 running? |
 | --- | --- | --- |
 | **Home** | KPI & 6-pillar strip, Form & Trends, 5 recent matches (expandable), Focus Drills, Post-Match Card | No |
-| **Mechanics** | Match Analysis, 2D Spray Trainer, Counter-Strafe, Peek Duel, 5 SVG Entry Scenarios, Weapon Breakdown, Hit Regions & Benchmarks | No |
+| **Mechanics** | Match Analysis, 2D Spray Trainer, Counter-Strafe, Peek Duel, Weapon Breakdown, Hit Regions & Benchmarks | No |
 | **Tactics** | 2&times;2 overview: Discipline, Trades & Clutch, Sides & Econ, Utility Efficiency | No |
 | **Maps** | `1024x1024` interactive radars (`Nuke`/`Vertigo` Upper/Lower), sightline inspector, `Watch Death` clip handoff, Map Analysis | No |
 | **Live** | GSI round feed, DPI safe-zone overlay (Buy Phase, Post-Death, Round-End, Freezetime Tips), `Ctrl+Alt+O` hotkey, standalone demo watcher | Optional (GSI) |
@@ -85,7 +85,7 @@ The in-game overlay is a standalone click-through Win32 `WS_POPUP` window (`WS_E
 Requires Windows 10/11 (x64), .NET 10 SDK, Node.js (for JS tests), and Visual Studio Build Tools (C++ Desktop workload) for Native AOT:
 
 ```powershell
-# Run all 535 C# unit tests
+# Run all 554 C# unit tests
 dotnet test CoachSharp.slnx --nologo -v minimal
 
 # Run JS physics/rank tests and 10-viewport responsive audit

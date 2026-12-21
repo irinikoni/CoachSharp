@@ -166,6 +166,7 @@ internal sealed class LocalDemoWatcherService : IDisposable
             catch { return; }
 
             var analyzer = new DemoAnalyzer();
+            bool parsedAny = false;
             foreach (var srcFile in demFiles)
             {
                 if (ct.IsCancellationRequested) break;
@@ -199,6 +200,7 @@ internal sealed class LocalDemoWatcherService : IDisposable
                 try
                 {
                     var targetToParse = File.Exists(backupPath) ? backupPath : srcFile;
+                    parsedAny = true;
                     var parsed = await analyzer.ParseAsync(targetToParse, ct: ct).ConfigureAwait(false);
                     if (parsed.PlayerStats is { Count: > 0 })
                     {
@@ -219,6 +221,7 @@ internal sealed class LocalDemoWatcherService : IDisposable
                     AppLog.Warn($"CoachSharp auto-import parse failed for {fileName}: {ex.Message}");
                 }
             }
+            if (parsedAny) MemoryTrim.Run();
         }
         finally
         {

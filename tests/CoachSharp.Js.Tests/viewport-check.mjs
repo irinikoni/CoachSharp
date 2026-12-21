@@ -482,10 +482,10 @@ async function run() {
     await new Promise((r) => setTimeout(r, 400));
 
     const failures = [];
-    const hasPracticeModes = await cdp.eval(`typeof renderPeekDuelMode === "function" && typeof renderEntryScenarioMode === "function"`);
+    const hasPracticeModes = await cdp.eval(`typeof renderPeekDuelMode === "function"`);
     console.log(`Practice modes script loaded: ${hasPracticeModes}`);
     if (!hasPracticeModes) {
-      failures.push("Practice modes script failed to load (renderPeekDuelMode / renderEntryScenarioMode missing)");
+      failures.push("Practice modes script failed to load (renderPeekDuelMode missing)");
     }
 
     const checkState = async (vpLabel, stepLabel) => {
@@ -504,7 +504,7 @@ async function run() {
         mobile: false,
       });
 
-      // 1. 0-match state: verify Mechanics unlocked & all 5 submodes + Live buy/death card
+      // 1. 0-match state: verify Mechanics unlocked & all 4 submodes + Live buy/death card
       await cdp.eval(`(async () => {
         window.__MOCK_ZERO_MATCH = true;
         await refreshCoach();
@@ -515,7 +515,7 @@ async function run() {
         failures.push(`${vpLabel} :: 0-match mechanics unlock failed`);
       }
 
-      const submodes = ["analysis", "practice", "strafe", "duel", "entry"];
+      const submodes = ["analysis", "practice", "strafe", "duel"];
       for (const sm of submodes) {
         await cdp.eval(`(() => { state.coachSprayMode = ${JSON.stringify(sm)}; renderCoachSpray(); })()`);
         await checkState(vpLabel, `0-match/mechanics/${sm}`);
@@ -591,7 +591,7 @@ async function run() {
       console.error(`VIEWPORT AUDIT FAILED (${failures.length} issue(s)):\n\n${failures.join("\n\n")}`);
       process.exitCode = 1;
     } else {
-      console.log(`VIEWPORT_AUDIT_OK (${VIEWPORTS.length} viewports, 0-match + populated, all 5 tabs, all 5 mechanics modes, drawer)`);
+      console.log(`VIEWPORT_AUDIT_OK (${VIEWPORTS.length} viewports, 0-match + populated, all 5 tabs, all 4 mechanics modes, drawer)`);
     }
   } finally {
     cdp?.close();

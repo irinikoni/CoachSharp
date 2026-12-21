@@ -573,9 +573,27 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
 .live-controls-pane .settings-card {
   width: 100%; margin: 0;
 }
+.settings-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  padding: 10px 14px 4px;
+}
+.settings-card-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.settings-card-head strong { font-family: var(--font-display); font-size: 14px; letter-spacing: 0.01em; }
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 36px; padding: 5px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.setting-row:last-child { border-bottom: none; }
+.setting-row > label { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .live-controls-pane .setting-ctrl {
   display: flex; align-items: center; justify-content: flex-end; gap: 6px;
-  max-width: 210px; text-align: right;
+  min-width: 0; text-align: right;
   user-select: text;
 }
 .live-path {
@@ -1498,7 +1516,7 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
   max-height: 92px;
 }
 
-/* Shared Practice Modes (Peek Duel & SVG Entry Scenarios) + Premier/Faceit Rank Simulation */
+/* Peek Duel practice mode + Premier/Faceit rank simulation */
 .practice-controls-bar {
   display: flex;
   align-items: center;
@@ -1595,17 +1613,6 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
   padding: 12px;
-}
-.entry-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: clamp(240px, 48vh, 520px);
-  aspect-ratio: 800 / 520;
-  background: var(--bg-canvas);
-  cursor: crosshair;
-  touch-action: none;
-  user-select: none;
 }
 .rank-eval-card {
   display: flex;
@@ -1734,3 +1741,12 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
 /* Small utility */
 .view-empty-hint { padding: 24px 14px; text-align: center; color: var(--text-dim); font-size: 12px; }
 .mech-pane.hidden { display: none !important; }
+
+/* Custom date range in the filter bar */
+.coach-date-range { display: inline-flex; align-items: center; gap: 8px; }
+.coach-date-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.input-date { width: 128px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

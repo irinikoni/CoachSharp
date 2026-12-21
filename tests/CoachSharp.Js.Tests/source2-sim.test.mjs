@@ -43,7 +43,6 @@ test("IIFE isolation: source2-sim.js and practice-modes.js load cleanly alongsid
 
   assert.equal(typeof ctx.CoachSim, "object");
   assert.equal(typeof ctx.renderPeekDuelMode, "function");
-  assert.equal(typeof ctx.renderEntryScenarioMode, "function");
 });
 
 test("Source2 W/A/S/D physics: diagonal normalization, Shift/Ctrl speed caps, friction & counter-strafe stopping", () => {
@@ -214,6 +213,7 @@ test("Moving-target peeking duel: initial occlusion, bot peek reveal, no wallban
     aimYawDeg: exactYaw,
     aimPitchDeg: 0,
     spreadScale: 0,
+    sprayBulletIdx: 0, // the wall shot above was a separate burst
     ignoreCooldown: true,
   });
   assert.equal(headShot.fired, true);
@@ -221,6 +221,22 @@ test("Moving-target peeking duel: initial occlusion, bot peek reveal, no wallban
   assert.equal(headShot.region, "head");
   assert.equal(winDuel.outcome, "win");
   assert.ok(winDuel.playerTtkMs >= 1);
+
+  // Recoil: the same aim misses on bullet 2, and pulling down by the recoil lands the head again
+  const recoilDuel = CoachSim.createDuelSession({
+    weaponKey: "ak47", rankTierId: "p15k_f6", pattern: "wide", peekSide: -1, rng: () => 0.2,
+  });
+  while (!recoilDuel.enemyVisible) CoachSim.stepDuelTick(recoilDuel, {}, CoachSim.FIXED_DT);
+  const bulletTwo = { aimYawDeg: exactYaw, aimPitchDeg: 0, spreadScale: 0, sprayBulletIdx: 1, ignoreCooldown: true };
+  const uncompensated = CoachSim.fireDuelPlayerShot(recoilDuel, bulletTwo);
+  assert.equal(uncompensated.hit, false);
+  assert.ok(uncompensated.recoilPitch > 0);
+  const compensated = CoachSim.fireDuelPlayerShot(recoilDuel, {
+    ...bulletTwo,
+    aimYawDeg: exactYaw - uncompensated.recoilYaw,
+    aimPitchDeg: uncompensated.recoilPitch,
+  });
+  assert.equal(compensated.region, "head");
 
   // Bot wins when player never shoots
   const loseDuel = CoachSim.createDuelSession({
@@ -235,103 +251,6 @@ test("Moving-target peeking duel: initial occlusion, bot peek reveal, no wallban
   }
   assert.equal(loseDuel.outcome, "loss");
   assert.equal(loseDuel.player.hp, 0);
-});
-
-test("All 5 SVG entry scenarios x 3 spots: strict spawn occlusion, LOS reveal, retreat re-occlusion, and shot resolution", () => {
-  const scenarioKeys = [
-    "mirage_a_ramp",
-    "dust2_long_doors",
-    "inferno_banana_b",
-    "anubis_a_main",
-    "nuke_ramp_entry",
-  ];
-
-  // Waypoints past each scenario's choke and around site cover where every spot becomes visible
-  const revealWaypoints = {
-    mirage_a_ramp: [
-      { x: 460, y: 140 }, // Stairs
-      { x: 470, y: 380 }, // Sandwich
-      { x: 470, y: 205 }, // Firebox
-    ],
-    dust2_long_doors: [
-      { x: 430, y: 210 }, // Blue / Car
-      { x: 350, y: 290 }, // Long Corner
-      { x: 520, y: 445 }, // Pit Ramp
-    ],
-    inferno_banana_b: [
-      { x: 330, y: 250 }, // Sandbags
-      { x: 500, y: 370 }, // CT Cross
-      { x: 500, y: 205 }, // First Oranges
-    ],
-    anubis_a_main: [
-      { x: 440, y: 195 }, // Behind Pillar
-      { x: 480, y: 370 }, // A Plat
-      { x: 350, y: 270 }, // Heaven Edge
-    ],
-    nuke_ramp_entry: [
-      { x: 440, y: 165 }, // Headshot Box
-      { x: 545, y: 345 }, // Big Box
-      { x: 480, y: 365 }, // Hell Corner
-    ],
-  };
-
-  for (const id of scenarioKeys) {
-    const sc = CoachSim.ENTRY_SCENARIOS[id];
-    assert.ok(sc, `Missing scenario ${id}`);
-    assert.equal(sc.enemySpots.length, 3, `${id} must have 3 optimal spots`);
-
-    for (let spotIdx = 0; spotIdx < 3; spotIdx++) {
-      const session = CoachSim.createEntrySession({
-        scenarioId: id,
-        weaponKey: "ak47",
-        rankTierId: "p15k_f6",
-        spotIndex: spotIdx,
-      });
-
-      // 1. Spawn occlusion must be false for every spot
-      assert.equal(session.enemyVisible, false, `${id} spot ${spotIdx} (${session.enemy.spotLabel}) must be occluded at spawn`);
-      assert.equal(CoachSim.hasLineOfSight(sc.spawn, sc.enemySpots[spotIdx], sc.walls), false);
-
-      // 2. Stepping while still behind choke stays occluded
-      CoachSim.stepEntryTick(session, { d: true }, CoachSim.FIXED_DT);
-      assert.equal(session.enemyVisible, false, `${id} spot ${spotIdx} should remain hidden on first tick behind cover`);
-
-      // 3. Shot while occluded is blocked by cover wall
-      const blockedRes = CoachSim.fireEntryShot(session, { x: session.enemy.x, y: session.enemy.y }, { spreadScale: 0 });
-      assert.equal(blockedRes.blockedByWall, true, `${id} spot ${spotIdx} shot through cover must be blocked`);
-      assert.equal(blockedRes.hit, false);
-      assert.equal(session.enemy.hp, 100);
-
-      // 4. Move to reveal waypoint and verify LOS flips to true
-      const wp = revealWaypoints[id][spotIdx];
-      session.player.x = wp.x;
-      session.player.y = wp.y;
-      session.player.vx = 0;
-      session.player.vy = 0;
-      CoachSim.stepEntryTick(session, {}, CoachSim.FIXED_DT);
-      assert.equal(session.enemyVisible, true, `${id} spot ${spotIdx} (${session.enemy.spotLabel}) must reveal at (${wp.x}, ${wp.y})`);
-      assert.ok(session.firstSightMs !== null);
-
-      // 5. Retreat back behind spawn cover -> enemyVisible flips back to false
-      session.player.x = sc.spawn.x;
-      session.player.y = sc.spawn.y;
-      CoachSim.stepEntryTick(session, {}, CoachSim.FIXED_DT);
-      assert.equal(session.enemyVisible, false, `${id} spot ${spotIdx} must re-occlude on retreat`);
-
-      // 6. Re-enter LOS and land fatal headshot
-      session.player.x = wp.x;
-      session.player.y = wp.y;
-      CoachSim.stepEntryTick(session, {}, CoachSim.FIXED_DT);
-      assert.equal(session.enemyVisible, true);
-      const hitRes = CoachSim.fireEntryShot(session, { x: session.enemy.x, y: session.enemy.y }, {
-        spreadScale: 0,
-        ignoreCooldown: true,
-      });
-      assert.equal(hitRes.hit, true, `${id} spot ${spotIdx} direct shot must hit`);
-      assert.equal(hitRes.region, "head");
-      assert.equal(session.outcome, "win");
-    }
-  }
 });
 
 test("Premier Elo & Faceit rank benchmarks: fast win, slow win, moving shot, and loss calibration", () => {
@@ -352,11 +271,11 @@ test("Premier Elo & Faceit rank benchmarks: fast win, slow win, moving shot, and
   assert.ok(fastWin.tiers[0].when.includes("stopped shot"));
   assert.ok(fastWin.tiers[0].when.includes("180ms reaction"));
 
-  // Mid-speed win (460ms TTK) beats p5k_f1..p12k_f5 (<= 505ms) and loses to p15k_f6+ (<= 435ms)
+  // Mid-speed win (700ms TTK) beats p5k_f1..p12k_f5 (>= 740ms) and loses to p15k_f6+ (<= 660ms)
   const midWin = CoachSim.evaluateRankBenchmarks({
     won: true,
     reactionMs: 290,
-    ttkMs: 460,
+    ttkMs: 700,
     counterStrafeAccurate: true,
     playerHp: 64,
     moveSpeedPct: 22,
@@ -393,7 +312,7 @@ test("Premier Elo & Faceit rank benchmarks: fast win, slow win, moving shot, and
   assert.ok(movingNoKill.tiers[0].when.includes("92% speed"));
 });
 
-test("practice-modes.js UI contract: renders Peek Duel and Entry Scenarios, omits hidden enemy DOM, and cleans up via _cleanupSprayTrainer", () => {
+test("practice-modes.js UI contract: renders Peek Duel and cleans up via _cleanupSprayTrainer", () => {
   const makeEl = (id) => {
     const el = {
       id,
@@ -431,17 +350,6 @@ test("practice-modes.js UI contract: renders Peek Duel and Entry Scenarios, omit
             "#duel-hp-pill", "#duel-enemy-pill", "#duel-vel-pill", "#duel-sight-pill",
             "#duel-pat-badge", "#duel-stat-outcome", "#duel-stat-rx", "#duel-stat-ttk",
             "#duel-stat-strafe", "#duel-rank-eval", "#inp-duel-sens",
-            "#entry-svg", "#entry-hp-pill", "#entry-vel-pill", "#entry-state-pill",
-            "#entry-callout-pill", "#entry-title", "#entry-spot-badge", "#entry-brief",
-            "#entry-stat-outcome", "#entry-stat-rx", "#entry-stat-ttk",
-            "#entry-stat-strafe", "#entry-rank-eval",
-          ]) {
-            el._children.set(cid, makeEl(cid.slice(1)));
-          }
-        } else if (id === "entry-svg") {
-          for (const cid of [
-            "#entry-enemy-layer", "#entry-replay-layer", "#entry-trace-layer",
-            "#entry-player-layer", "#entry-reticle-layer",
           ]) {
             el._children.set(cid, makeEl(cid.slice(1)));
           }
@@ -483,18 +391,11 @@ test("practice-modes.js UI contract: renders Peek Duel and Entry Scenarios, omit
   vm.runInContext(modesSrc, ctx);
 
   const wrap = makeEl("wrap");
-  ctx.renderEntryScenarioMode(wrap, null);
-  assert.ok(wrap.innerHTML.includes("practice-arena-grid"));
-  assert.ok(wrap.innerHTML.includes("entry-svg"));
-  const svgEl = wrap.querySelector("#entry-svg");
-  const enemyLayer = svgEl.querySelector("#entry-enemy-layer");
-  assert.equal(enemyLayer.innerHTML, "", "Hidden enemy must be omitted from SVG DOM at spawn");
-  assert.equal(typeof ctx._cleanupSprayTrainer, "function");
-
   ctx.renderPeekDuelMode(wrap, null);
+  assert.ok(wrap.innerHTML.includes("practice-arena-grid"));
   assert.ok(wrap.innerHTML.includes("practice-mini-radar"));
   assert.ok(wrap.innerHTML.includes("rank-eval-card"));
   assert.equal(typeof ctx._cleanupSprayTrainer, "function");
   ctx._cleanupSprayTrainer();
-  assert.ok(cancelled >= 2, "Cleanup must cancel animation frames across mode switches");
+  assert.ok(cancelled >= 1, "Cleanup must cancel the animation frame");
 });
