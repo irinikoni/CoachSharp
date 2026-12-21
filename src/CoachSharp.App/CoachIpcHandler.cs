@@ -720,6 +720,7 @@ internal sealed class CoachIpcHandler
         }
         finally
         {
+            MemoryTrim.Run();
             Interlocked.Exchange(ref _scanBusy, 0);
         }
     }

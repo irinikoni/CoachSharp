@@ -134,6 +134,31 @@ function ipc(method, args = {}) {
   });
 }
 
+// The host closes this page while in the tray to free memory, then reopens it with ?resume=1.
+const RESUME_SELECTS = ["sel-coach-player", "sel-coach-map", "sel-coach-limit"];
+
+function saveViewForResume() {
+  const values = Object.fromEntries(RESUME_SELECTS.map((id) => [id, $(id)?.value || ""]));
+  try { localStorage.setItem("coachResume", JSON.stringify({ tab: state.activeTab, values })); } catch { /* storage unavailable */ }
+}
+
+function restoreViewAfterTray() {
+  if (!new URLSearchParams(location.search).has("resume")) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem("coachResume") || "null");
+    if (!saved) return;
+    for (const id of RESUME_SELECTS) {
+      const sel = $(id);
+      const value = saved.values?.[id];
+      if (!sel || !value) continue;
+      // Players and maps are only listed after the first load, so add the saved one for that request.
+      if (![...sel.options].some((o) => o.value === value)) sel.add(new Option("…", value));
+      sel.value = value;
+    }
+    if (document.querySelector(`.tab[data-tab="${CSS.escape(saved.tab || "")}"]`)) switchTab(saved.tab);
+  } catch { /* ignore corrupt state */ }
+}
+
 function switchTab(tab) {
   if (tab !== "mechanics" && typeof _cleanupSprayTrainer === "function") _cleanupSprayTrainer();
   state.activeTab = tab;
@@ -525,7 +550,7 @@ function renderMechanicsView(r) {
     } else {
       bw.innerHTML = `
         <div class="ce-head"><span class="section-title">Rank Benchmarks</span></div>
-        <div class="view-empty-hint">Scan demos for historical rank benchmarks, or open Peek Duel / Entry Scenarios above for live Premier and Faceit rank simulation.</div>`;
+        <div class="view-empty-hint">Scan demos for historical rank benchmarks, or open Peek Duel above for live Premier and Faceit rank simulation.</div>`;
     }
   }
 }
@@ -1206,7 +1231,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isInteractiveTopbar(e.target)) return;
     ipc("window.toggleMaximize");
   });
-  $("btn-win-tray")?.addEventListener("click", () => ipc("window.tray"));
+  $("btn-win-tray")?.addEventListener("click", () => {
+    saveViewForResume();
+    ipc("window.tray");
+  });
   $("btn-win-min")?.addEventListener("click", () => ipc("window.minimize"));
   $("btn-win-max")?.addEventListener("click", () => ipc("window.toggleMaximize"));
   $("btn-win-close")?.addEventListener("click", () => ipc("window.close"));
@@ -1396,6 +1424,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCoach.__wrappedForZeroMatch = true;
   }
 
+  restoreViewAfterTray();
   refreshOverlayState();
   loadLiveHistory();
   refreshCoach();

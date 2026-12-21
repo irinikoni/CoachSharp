@@ -90,241 +90,91 @@
       id: "p5k_f1",
       premierLabel: "Premier 5,000",
       faceitLabel: "Faceit Lvl 1-2",
-      reactionMs: 390,
-      aimSettleMs: 145,
-      firstShotSpreadDeg: 2.2,
-      expectedTtkMs: 680,
+      reactionMs: 470,
+      aimSettleMs: 210,
+      firstShotSpreadDeg: 2.30,
+      hitChance: 0.50,
+      headChanceMax: 0.14,
+      expectedTtkMs: 920,
     }),
     Object.freeze({
       id: "p8k_f3",
       premierLabel: "Premier 8,500",
       faceitLabel: "Faceit Lvl 3",
-      reactionMs: 340,
-      aimSettleMs: 120,
-      firstShotSpreadDeg: 1.7,
-      expectedTtkMs: 590,
+      reactionMs: 420,
+      aimSettleMs: 180,
+      firstShotSpreadDeg: 1.95,
+      hitChance: 0.58,
+      headChanceMax: 0.18,
+      expectedTtkMs: 820,
     }),
     Object.freeze({
       id: "p12k_f5",
       premierLabel: "Premier 12,000",
       faceitLabel: "Faceit Lvl 4-5",
-      reactionMs: 295,
-      aimSettleMs: 95,
-      firstShotSpreadDeg: 1.25,
-      expectedTtkMs: 505,
+      reactionMs: 380,
+      aimSettleMs: 160,
+      firstShotSpreadDeg: 1.65,
+      hitChance: 0.65,
+      headChanceMax: 0.22,
+      expectedTtkMs: 740,
     }),
     Object.freeze({
       id: "p15k_f6",
       premierLabel: "Premier 15,000",
       faceitLabel: "Faceit Lvl 6",
-      reactionMs: 260,
-      aimSettleMs: 75,
-      firstShotSpreadDeg: 0.90,
-      expectedTtkMs: 435,
+      reactionMs: 345,
+      aimSettleMs: 145,
+      firstShotSpreadDeg: 1.40,
+      hitChance: 0.72,
+      headChanceMax: 0.27,
+      expectedTtkMs: 660,
     }),
     Object.freeze({
       id: "p18k_f8",
       premierLabel: "Premier 18,500",
       faceitLabel: "Faceit Lvl 7-8",
-      reactionMs: 230,
-      aimSettleMs: 60,
-      firstShotSpreadDeg: 0.65,
-      expectedTtkMs: 375,
+      reactionMs: 315,
+      aimSettleMs: 125,
+      firstShotSpreadDeg: 1.15,
+      hitChance: 0.78,
+      headChanceMax: 0.32,
+      expectedTtkMs: 590,
     }),
     Object.freeze({
       id: "p21k_f9",
       premierLabel: "Premier 21,500",
       faceitLabel: "Faceit Lvl 9",
-      reactionMs: 205,
-      aimSettleMs: 48,
-      firstShotSpreadDeg: 0.45,
-      expectedTtkMs: 325,
+      reactionMs: 285,
+      aimSettleMs: 115,
+      firstShotSpreadDeg: 0.95,
+      hitChance: 0.83,
+      headChanceMax: 0.37,
+      expectedTtkMs: 530,
     }),
     Object.freeze({
       id: "p25k_f10",
       premierLabel: "Premier 25,000",
       faceitLabel: "Faceit Lvl 10",
-      reactionMs: 185,
-      aimSettleMs: 38,
-      firstShotSpreadDeg: 0.30,
-      expectedTtkMs: 280,
+      reactionMs: 260,
+      aimSettleMs: 100,
+      firstShotSpreadDeg: 0.78,
+      hitChance: 0.87,
+      headChanceMax: 0.43,
+      expectedTtkMs: 470,
     }),
     Object.freeze({
       id: "p28k_f10p",
       premierLabel: "Premier 28,000+",
       faceitLabel: "Faceit Lvl 10 (2600+)",
-      reactionMs: 165,
-      aimSettleMs: 28,
-      firstShotSpreadDeg: 0.20,
-      expectedTtkMs: 240,
+      reactionMs: 235,
+      aimSettleMs: 85,
+      firstShotSpreadDeg: 0.62,
+      hitChance: 0.91,
+      headChanceMax: 0.50,
+      expectedTtkMs: 420,
     }),
   ]);
-
-  const ENTRY_SCENARIOS = Object.freeze({
-    mirage_a_ramp: Object.freeze({
-      id: "mirage_a_ramp",
-      name: "Mirage: A Ramp -> Stairs / Tetris / Default",
-      shortName: "Mirage A Ramp",
-      map: "de_mirage",
-      callout: "A Ramp -> A Site",
-      description: "Exit A Ramp choke cleanly. Tetris is immediately left, Stairs/Sandwich ahead-left, Triple/Default and Firebox to your right.",
-      bounds: Object.freeze({ minX: 16, minY: 16, maxX: 784, maxY: 504 }),
-      spawn: Object.freeze({ x: 88, y: 280, yawDeg: 0 }),
-      entryHint: "Swing past Ramp lip, clear Tetris/Stairs left, then isolate Triple and Firebox.",
-      walls: Object.freeze([
-        Object.freeze({ x: 0, y: 0, w: 235, h: 195, height: 118, kind: "wall", label: "PALACE WALL" }),
-        Object.freeze({ x: 0, y: 365, w: 235, h: 155, height: 112, kind: "wall", label: "RAMP RIGHT" }),
-        Object.freeze({ x: 235, y: 0, w: 565, h: 28, height: 120, kind: "wall", label: "JUNGLE" }),
-        Object.freeze({ x: 772, y: 28, w: 28, h: 492, height: 120, kind: "wall", label: "A BACK WALL" }),
-        Object.freeze({ x: 262, y: 128, w: 56, h: 58, height: 48, kind: "crate", label: "TETRIS" }),
-        Object.freeze({ x: 318, y: 146, w: 30, h: 40, height: 30, kind: "crate", label: "" }),
-        Object.freeze({ x: 382, y: 28, w: 46, h: 112, height: 76, kind: "wall", label: "SANDWICH" }),
-        Object.freeze({ x: 428, y: 66, w: 72, h: 48, height: 22, kind: "step", label: "STAIRS" }),
-        Object.freeze({ x: 235, y: 195, w: 24, h: 30, height: 118, kind: "pillar", label: "" }),
-        Object.freeze({ x: 496, y: 295, w: 68, h: 86, height: 68, kind: "crate", label: "TRIPLE" }),
-        Object.freeze({ x: 564, y: 332, w: 42, h: 49, height: 42, kind: "crate", label: "" }),
-        Object.freeze({ x: 636, y: 252, w: 58, h: 58, height: 48, kind: "crate", label: "DEFAULT" }),
-        Object.freeze({ x: 690, y: 392, w: 82, h: 128, height: 96, kind: "wall", label: "CT / TICKET" }),
-        Object.freeze({ x: 650, y: 404, w: 40, h: 40, height: 44, kind: "crate", label: "FIREBOX" }),
-      ]),
-      siteZones: Object.freeze([
-        Object.freeze({ x: 420, y: 36, w: 155, h: 105, label: "Stairs / Jungle" }),
-        Object.freeze({ x: 580, y: 165, w: 145, h: 155, label: "A Site Default" }),
-        Object.freeze({ x: 645, y: 330, w: 115, h: 72, label: "Firebox" }),
-      ]),
-      enemySpots: Object.freeze([
-        Object.freeze({ id: "stairs", label: "Stairs", x: 488, y: 92, peekAngleDeg: 155 }),
-        Object.freeze({ id: "sandwich", label: "Sandwich", x: 356, y: 94, peekAngleDeg: 175 }),
-        Object.freeze({ id: "firebox", label: "Firebox", x: 722, y: 326, peekAngleDeg: 175 }),
-      ]),
-    }),
-    dust2_long_doors: Object.freeze({
-      id: "dust2_long_doors",
-      name: "Dust2: Long Doors -> Car / Pit / Corner",
-      shortName: "Dust2 Long Doors",
-      map: "de_dust2",
-      callout: "Long Doors -> A Long",
-      description: "Break through Long Double Doors onto A Long. Long Corner cuts hard left; Blue/Car sits mid-right; Pit drops deep right.",
-      bounds: Object.freeze({ minX: 16, minY: 16, maxX: 784, maxY: 504 }),
-      spawn: Object.freeze({ x: 86, y: 262, yawDeg: 0 }),
-      entryHint: "Exit Double Doors lip, counter-strafe cleanly, and snap onto Corner, Blue, or Pit.",
-      walls: Object.freeze([
-        Object.freeze({ x: 0, y: 0, w: 195, h: 190, height: 118, kind: "wall", label: "DOORS LEFT" }),
-        Object.freeze({ x: 0, y: 330, w: 195, h: 190, height: 118, kind: "wall", label: "DOORS RIGHT" }),
-        Object.freeze({ x: 198, y: 172, w: 28, h: 52, height: 96, kind: "wood", label: "DOOR" }),
-        Object.freeze({ x: 405, y: 0, w: 395, h: 68, height: 116, kind: "wall", label: "LONG WALL" }),
-        Object.freeze({ x: 772, y: 68, w: 28, h: 452, height: 112, kind: "wall", label: "PIT BACK" }),
-        Object.freeze({ x: 482, y: 252, w: 66, h: 88, height: 54, kind: "blue", label: "BLUE BOX" }),
-        Object.freeze({ x: 562, y: 182, w: 58, h: 36, height: 34, kind: "crate", label: "CAR" }),
-        Object.freeze({ x: 602, y: 378, w: 158, h: 32, height: 42, kind: "wall", label: "PIT LIP" }),
-        Object.freeze({ x: 265, y: 0, w: 140, h: 32, height: 108, kind: "wall", label: "A RAMP" }),
-      ]),
-      siteZones: Object.freeze([
-        Object.freeze({ x: 455, y: 76, w: 175, h: 86, label: "Long Corner" }),
-        Object.freeze({ x: 558, y: 205, w: 130, h: 120, label: "Blue / Car" }),
-        Object.freeze({ x: 615, y: 416, w: 150, h: 80, label: "Pit Ramp" }),
-      ]),
-      enemySpots: Object.freeze([
-        Object.freeze({ id: "car", label: "Blue / Car", x: 618, y: 256, peekAngleDeg: 175 }),
-        Object.freeze({ id: "long_corner", label: "Long Corner", x: 548, y: 118, peekAngleDeg: 155 }),
-        Object.freeze({ id: "pit_ramp", label: "Pit Ramp", x: 690, y: 448, peekAngleDeg: 190 }),
-      ]),
-    }),
-    inferno_banana_b: Object.freeze({
-      id: "inferno_banana_b",
-      name: "Inferno: Banana -> Half-Wall / CT / First Oranges",
-      shortName: "Inferno Banana",
-      map: "de_inferno",
-      callout: "Banana -> B Site",
-      description: "Push up the narrow Banana lane past waist-high Half-Wall into B Site. Sandbags is left, Coffins back-left, First Oranges ahead.",
-      bounds: Object.freeze({ minX: 16, minY: 16, maxX: 784, maxY: 504 }),
-      spawn: Object.freeze({ x: 82, y: 262, yawDeg: 0 }),
-      entryHint: "Scale Banana wall, use Half-Wall head-angle cover, and pre-aim Sandbags and Oranges.",
-      walls: Object.freeze([
-        Object.freeze({ x: 0, y: 0, w: 300, h: 165, height: 112, kind: "wall", label: "LOGS / CAR" }),
-        Object.freeze({ x: 0, y: 355, w: 340, h: 165, height: 112, kind: "wall", label: "BANANA WALL" }),
-        Object.freeze({ x: 300, y: 0, w: 500, h: 28, height: 118, kind: "wall", label: "RUINS" }),
-        Object.freeze({ x: 772, y: 28, w: 28, h: 492, height: 118, kind: "wall", label: "B BACK" }),
-        Object.freeze({ x: 355, y: 242, w: 86, h: 34, height: 42, kind: "step", label: "HALF-WALL" }),
-        Object.freeze({ x: 318, y: 112, w: 68, h: 40, height: 38, kind: "wood", label: "SANDBAGS" }),
-        Object.freeze({ x: 558, y: 30, w: 120, h: 72, height: 84, kind: "wood", label: "COFFINS" }),
-        Object.freeze({ x: 585, y: 290, w: 72, h: 86, height: 60, kind: "crate", label: "ORANGES" }),
-        Object.freeze({ x: 668, y: 170, w: 52, h: 52, height: 52, kind: "crate", label: "NEWBOX" }),
-      ]),
-      siteZones: Object.freeze([
-        Object.freeze({ x: 395, y: 78, w: 135, h: 82, label: "Sandbags" }),
-        Object.freeze({ x: 640, y: 238, w: 122, h: 132, label: "B Site Oranges" }),
-        Object.freeze({ x: 580, y: 400, w: 155, h: 90, label: "CT Cross" }),
-      ]),
-      enemySpots: Object.freeze([
-        Object.freeze({ id: "sandbags", label: "Sandbags", x: 425, y: 120, peekAngleDeg: 145 }),
-        Object.freeze({ id: "ct_cross", label: "CT Cross", x: 660, y: 438, peekAngleDeg: 190 }),
-        Object.freeze({ id: "first_oranges", label: "First Oranges", x: 688, y: 280, peekAngleDeg: 175 }),
-      ]),
-    }),
-    anubis_a_main: Object.freeze({
-      id: "anubis_a_main",
-      name: "Anubis: A Main -> Pillar / Plat / Heaven",
-      shortName: "Anubis A Main",
-      map: "de_anubis",
-      callout: "A Main -> A Site",
-      description: "Step out of A Main toward the tall central A Pillar. Heaven watches from high left; A Plat opens on the right.",
-      bounds: Object.freeze({ minX: 16, minY: 16, maxX: 784, maxY: 504 }),
-      spawn: Object.freeze({ x: 88, y: 264, yawDeg: 0 }),
-      entryHint: "Clear A Main steps, check Heaven high-left and A Plat right before wrapping Pillar.",
-      walls: Object.freeze([
-        Object.freeze({ x: 0, y: 0, w: 225, h: 185, height: 118, kind: "wall", label: "A MAIN LEFT" }),
-        Object.freeze({ x: 0, y: 345, w: 225, h: 175, height: 114, kind: "wall", label: "CONNECTOR" }),
-        Object.freeze({ x: 772, y: 0, w: 28, h: 520, height: 120, kind: "wall", label: "A BACK" }),
-        Object.freeze({ x: 225, y: 0, w: 547, h: 28, height: 118, kind: "wall", label: "HEAVEN" }),
-        Object.freeze({ x: 465, y: 215, w: 72, h: 78, height: 122, kind: "pillar", label: "A PILLAR" }),
-        Object.freeze({ x: 478, y: 28, w: 192, h: 42, height: 112, kind: "wall", label: "HEAVEN EDGE" }),
-        Object.freeze({ x: 525, y: 392, w: 150, h: 52, height: 46, kind: "step", label: "A PLAT" }),
-        Object.freeze({ x: 350, y: 348, w: 54, h: 42, height: 34, kind: "crate", label: "FOUNTAIN" }),
-      ]),
-      siteZones: Object.freeze([
-        Object.freeze({ x: 470, y: 74, w: 170, h: 82, label: "Heaven Edge" }),
-        Object.freeze({ x: 555, y: 195, w: 155, h: 115, label: "Behind Pillar" }),
-        Object.freeze({ x: 525, y: 325, w: 150, h: 65, label: "A Plat" }),
-      ]),
-      enemySpots: Object.freeze([
-        Object.freeze({ id: "behind_pillar", label: "Behind Pillar", x: 635, y: 245, peekAngleDeg: 175 }),
-        Object.freeze({ id: "a_plat", label: "A Plat", x: 595, y: 365, peekAngleDeg: 185 }),
-        Object.freeze({ id: "heaven_edge", label: "Heaven Edge", x: 550, y: 108, peekAngleDeg: 145 }),
-      ]),
-    }),
-    nuke_ramp_entry: Object.freeze({
-      id: "nuke_ramp_entry",
-      name: "Nuke: Trophy -> Ramp / Headshot / Hell",
-      shortName: "Nuke Ramp",
-      map: "de_nuke",
-      callout: "Trophy -> Ramp Room",
-      description: "Exit Trophy doorway into Ramp Room. Big Box dominates center, Headshot Box sits low left, Hell Corner opens right.",
-      bounds: Object.freeze({ minX: 16, minY: 16, maxX: 784, maxY: 504 }),
-      spawn: Object.freeze({ x: 88, y: 260, yawDeg: 0 }),
-      entryHint: "Swing past Trophy doorway, check Hell Corner right and Big Box center, then snap Headshot.",
-      walls: Object.freeze([
-        Object.freeze({ x: 0, y: 0, w: 220, h: 185, height: 118, kind: "wall", label: "TROPHY LEFT" }),
-        Object.freeze({ x: 0, y: 335, w: 220, h: 185, height: 118, kind: "wall", label: "RADIO RIGHT" }),
-        Object.freeze({ x: 220, y: 0, w: 580, h: 28, height: 120, kind: "wall", label: "RAMP NORTH" }),
-        Object.freeze({ x: 772, y: 28, w: 28, h: 492, height: 120, kind: "wall", label: "RAMP BACK" }),
-        Object.freeze({ x: 432, y: 215, w: 84, h: 86, height: 74, kind: "blue", label: "BIG BOX" }),
-        Object.freeze({ x: 398, y: 264, w: 34, h: 36, height: 34, kind: "crate", label: "" }),
-        Object.freeze({ x: 590, y: 116, w: 62, h: 52, height: 44, kind: "crate", label: "HEADSHOT" }),
-        Object.freeze({ x: 642, y: 350, w: 130, h: 170, height: 102, kind: "wall", label: "HELL WALL" }),
-      ]),
-      siteZones: Object.freeze([
-        Object.freeze({ x: 625, y: 78, w: 135, h: 95, label: "Headshot" }),
-        Object.freeze({ x: 530, y: 205, w: 120, h: 105, label: "Big Box" }),
-        Object.freeze({ x: 500, y: 365, w: 140, h: 115, label: "Hell Corner" }),
-      ]),
-      enemySpots: Object.freeze([
-        Object.freeze({ id: "headshot_box", label: "Headshot Box", x: 695, y: 138, peekAngleDeg: 165 }),
-        Object.freeze({ id: "big_box", label: "Big Box", x: 575, y: 255, peekAngleDeg: 175 }),
-        Object.freeze({ id: "hell_corner", label: "Hell Corner", x: 575, y: 420, peekAngleDeg: 190 }),
-      ]),
-    }),
-  });
 
   function clamp(v, min, max) {
     return v < min ? min : v > max ? max : v;
@@ -712,8 +562,12 @@
       shotsFired: 0,
       shotsHit: 0,
       headshots: 0,
+      ammo: getWeaponSpec(weaponKey).magSize,
+      maxAmmo: getWeaponSpec(weaponKey).magSize,
       playerReactionMs: null,
+      playerTtdMs: null,
       playerTtkMs: null,
+      botTtdMs: null,
       botTtkMs: null,
       counterStrafeOnFirstShot: null,
       firstShotSpeedPct: null,
@@ -823,17 +677,31 @@
     const spreadDeg = tier.firstShotSpreadDeg + moveSpread + Math.min(2.0, burstIdx * 0.25);
 
     const rng = session.rng || Math.random;
-    const rErr = Math.abs((rng() + rng()) * 0.5 - 0.5) * 2 * spreadDeg + rng() * 0.35 * spreadDeg;
+    const movePenalty = clamp(moveSpread * 0.14, 0, 0.45);
+    const burstPenalty = Math.min(0.20, burstIdx * 0.04);
+    const baseHit = tier.hitChance !== undefined ? tier.hitChance : 0.72;
+    const baseHs = tier.headChanceMax !== undefined ? tier.headChanceMax : 0.27;
+    const effHit = clamp(baseHit * (1 - movePenalty) - burstPenalty * 0.5, 0.15, 0.96);
+    const effHs = clamp(baseHs * (1 - movePenalty) - burstPenalty * 0.5, 0.05, 0.65);
 
     let region = "miss";
-    if (rErr <= 0.42) region = "head";
-    else if (rErr <= 1.10) region = "chest";
-    else if (rErr <= 1.65) region = "stomach";
-    else if (rErr <= 2.05) region = "limb";
+    if (rng() <= effHit) {
+      if (rng() <= effHs) {
+        region = "head";
+      } else {
+        const bodyRoll = rng();
+        if (bodyRoll < 0.50) region = "chest";
+        else if (bodyRoll < 0.80) region = "stomach";
+        else region = "limb";
+      }
+    }
 
     let dmgRes = null;
     if (region !== "miss") {
       dmgRes = applyWeaponDamage(targetEntity, session.weaponKey, region);
+      if (session.botTtdMs === null && session.firstSightMs != null) {
+        session.botTtdMs = Math.max(1, Math.round(session.elapsedMs - session.firstSightMs));
+      }
       if (targetEntity.hp <= 0) {
         session.outcome = "loss";
         session.botTtkMs = session.firstSightMs != null
@@ -895,12 +763,17 @@
     if (!ignoreCooldown && session.elapsedMs - session.playerLastShotMs < shotIntervalMs - 1e-6) {
       return { fired: false, hit: false, region: "cooldown", blockedByWall: false };
     }
+    if (session.ammo !== undefined && session.ammo <= 0) {
+      return { fired: false, hit: false, region: "empty", blockedByWall: false };
+    }
+    if (session.ammo !== undefined) session.ammo = Math.max(0, session.ammo - 1);
     session.playerLastShotMs = session.elapsedMs;
 
     const aimYaw = Number.isFinite(aimInput?.aimYawDeg) ? aimInput.aimYawDeg : session.player.aimYawDeg;
     const aimPitch = Number.isFinite(aimInput?.aimPitchDeg) ? aimInput.aimPitchDeg : session.player.aimPitchDeg;
 
     const shotIdx = session.shotsFired;
+    const sprayIdx = Number.isFinite(aimInput?.sprayBulletIdx) ? Math.max(0, Math.floor(aimInput.sprayBulletIdx)) : shotIdx;
     session.shotsFired++;
     const speedPct = spec.maxSpeed > 0 ? (session.player.speed / spec.maxSpeed) * 100 : 0;
     const accurate = session.player.speed <= spec.maxSpeed * STRAFE_ACC_THRESHOLD + 1e-9;
@@ -918,14 +791,26 @@
     const distPx = Math.max(1, Math.hypot(dx, dy));
     const distM = Math.max(1, distPx / PX_PER_METER);
 
-    // Check LOS along exact shot ray
-    const spreadDeg = computeShotSpreadDeg(session.player.speed, spec.maxSpeed, session.weaponKey, shotIdx);
+    // Check LOS along exact shot ray + real CS2 spray pattern offset (always active for every weapon)
+    const patternsMap = (typeof IDEAL_SPRAY_PATTERNS !== "undefined" && IDEAL_SPRAY_PATTERNS)
+      || global.IDEAL_SPRAY_PATTERNS
+      || null;
+    const pat = patternsMap ? patternsMap[session.weaponKey] : null;
+    let patPt = pat?.pts ? pat.pts[Math.min(sprayIdx, pat.pts.length - 1)] : null;
+    if (!patPt) {
+      if (session.weaponKey === "deagle") patPt = [((sprayIdx % 2 === 0 ? 1 : -1) * Math.min(1.4, sprayIdx * 0.35)), 3.6 + Math.min(3.5, sprayIdx * 1.1)];
+      else if (session.weaponKey === "awp") patPt = [0, 4.8];
+      else patPt = [0, Math.min(6.0, sprayIdx * 0.9)];
+    }
+    const recoilYaw = patPt[0] || 0;
+    const recoilPitch = patPt[1] || 0;
+    const spreadDeg = computeShotSpreadDeg(session.player.speed, spec.maxSpeed, session.weaponKey, sprayIdx);
     const spreadScale = aimInput?.spreadScale !== undefined ? Number(aimInput.spreadScale) : 1.0;
     const rng = aimInput?.rng || session.rng || Math.random;
     const jitterAngle = rng() * Math.PI * 2;
     const jitterMag = rng() * spreadDeg * spreadScale;
-    const effYaw = aimYaw + Math.cos(jitterAngle) * jitterMag;
-    const effPitch = aimPitch + Math.sin(jitterAngle) * jitterMag;
+    const effYaw = aimYaw + recoilYaw + Math.cos(jitterAngle) * jitterMag;
+    const effPitch = aimPitch - recoilPitch + Math.sin(jitterAngle) * jitterMag;
 
     const rayRad = (effYaw * Math.PI) / 180;
     const wallHit = raycastWalls(session.player, Math.cos(rayRad), Math.sin(rayRad), distPx + 200, session.walls);
@@ -975,15 +860,21 @@
     const errHead = Math.hypot(yawErr, effPitch - headPitchDeg);
     const errChest = Math.hypot(yawErr / 1.25, (effPitch - chestPitchDeg) / 1.45);
     const errStomach = Math.hypot(yawErr / 1.25, (effPitch - stomachPitchDeg) / 1.35);
+    const limbPitchDeg = (Math.atan2(0.95 + crouchDropM * 0.3, distM) * 180) / Math.PI;
+    const errLimb = Math.hypot(yawErr / 1.35, (effPitch - limbPitchDeg) / 1.5);
 
     if (errHead <= headRadDeg) region = "head";
     else if (errChest <= torsoHalfW) region = "chest";
     else if (errStomach <= torsoHalfW) region = "stomach";
+    else if (errLimb <= torsoHalfW * 1.1) region = "limb";
 
     let dmgRes = null;
     if (region !== "miss") {
       session.shotsHit++;
       if (region === "head") session.headshots++;
+      if (session.playerTtdMs === null && session.firstSightMs !== null) {
+        session.playerTtdMs = Math.max(1, Math.round(session.elapsedMs - session.firstSightMs));
+      }
       dmgRes = applyWeaponDamage(session.bot, session.weaponKey, region);
       if (session.bot.hp <= 0) {
         session.outcome = "win";
@@ -998,6 +889,8 @@
       fired: true,
       hit: region !== "miss",
       blockedByWall: false,
+      recoilYaw,
+      recoilPitch,
       region,
       dmgRes,
       spreadDeg,
@@ -1007,236 +900,6 @@
     };
     session.events.push({ tMs: session.elapsedMs, shooter: "player", ...res });
     return res;
-  }
-
-  // ==================== SVG ENTRY SCENARIO MODE ====================
-
-  function createEntrySession(opts) {
-    const o = opts || {};
-    const scenario = ENTRY_SCENARIOS[o.scenarioId] || ENTRY_SCENARIOS.mirage_a_ramp;
-    const weaponKey = WEAPON_SPECS[o.weaponKey] ? o.weaponKey : "ak47";
-    const tier = getRankTier(o.rankTierId);
-    const rng = typeof o.rng === "function" ? o.rng : Math.random;
-    const spots = scenario.enemySpots;
-    const spotIndex = Number.isInteger(o.spotIndex) && o.spotIndex >= 0 && o.spotIndex < spots.length
-      ? o.spotIndex
-      : Math.floor(rng() * spots.length) % spots.length;
-    const spot = spots[spotIndex];
-
-    const player = {
-      x: scenario.spawn.x,
-      y: scenario.spawn.y,
-      vx: 0,
-      vy: 0,
-      speed: 0,
-      accurate: true,
-      crouched: false,
-      hp: 100,
-      armor: 100,
-      helmet: true,
-    };
-
-    const enemy = {
-      x: spot.x,
-      y: spot.y,
-      vx: 0,
-      vy: 0,
-      speed: 0,
-      accurate: true,
-      crouched: false,
-      hp: 100,
-      armor: 100,
-      helmet: true,
-      spotId: spot.id,
-      spotLabel: spot.label,
-    };
-
-    const enemyVisible = hasLineOfSight(player, enemy, scenario.walls);
-
-    return {
-      mode: "entry",
-      scenarioId: scenario.id,
-      scenario,
-      weaponKey,
-      rankTierId: tier.id,
-      tier,
-      spotIndex,
-      spot,
-      bounds: scenario.bounds,
-      walls: scenario.walls,
-      player,
-      enemy,
-      enemyVisible,
-      elapsedMs: 0,
-      firstSightMs: enemyVisible ? 0 : null,
-      botVisibleMs: 0,
-      botBurstCount: 0,
-      botLastShotMs: -1e9,
-      playerLastShotMs: -1e9,
-      shotsFired: 0,
-      shotsHit: 0,
-      headshots: 0,
-      playerReactionMs: null,
-      playerTtkMs: null,
-      botTtkMs: null,
-      counterStrafeOnFirstShot: null,
-      firstShotSpeedPct: null,
-      accuracyPct: 0,
-      outcome: null,
-      rng,
-      lastShotTrace: null,
-    };
-  }
-
-  function stepEntryTick(session, playerInput, dt) {
-    if (!session || session.outcome !== null) return session;
-    const stepDt = Math.max(0, Math.min(0.05, dt === undefined ? FIXED_DT : Number(dt) || 0));
-    const dtMs = stepDt * 1000;
-    const spec = getWeaponSpec(session.weaponKey);
-
-    stepSource2Movement2D(session.player, playerInput || {}, spec.maxSpeed, stepDt, {
-      walls: session.walls,
-      bounds: session.bounds,
-    });
-
-    session.elapsedMs += dtMs;
-    const hasLos = hasLineOfSight(session.player, session.enemy, session.walls);
-    session.enemyVisible = hasLos;
-    if (hasLos && session.firstSightMs === null) {
-      session.firstSightMs = session.elapsedMs;
-    }
-
-    stepBotCombatTick(session, dtMs, hasLos, session.player, session.enemy);
-    return session;
-  }
-
-  function fireEntryShot(session, aimPoint, opts) {
-    if (!session || session.outcome !== null) {
-      return { fired: false, hit: false, blockedByWall: false, region: "ended" };
-    }
-    const spec = getWeaponSpec(session.weaponKey);
-    const o = opts || {};
-    const shotIntervalMs = 60000 / spec.rpm;
-    if (!o.ignoreCooldown && session.elapsedMs - session.playerLastShotMs < shotIntervalMs - 1e-6) {
-      return { fired: false, hit: false, blockedByWall: false, region: "cooldown" };
-    }
-    session.playerLastShotMs = session.elapsedMs;
-
-    const pt = aimPoint || { x: session.enemy.x, y: session.enemy.y };
-    const shotIdx = session.shotsFired;
-    session.shotsFired++;
-
-    const speedPct = spec.maxSpeed > 0 ? (session.player.speed / spec.maxSpeed) * 100 : 0;
-    const accurate = session.player.speed <= spec.maxSpeed * STRAFE_ACC_THRESHOLD + 1e-9;
-    if (shotIdx === 0) {
-      session.counterStrafeOnFirstShot = accurate;
-      session.firstShotSpeedPct = speedPct;
-      if (session.firstSightMs !== null) {
-        session.playerReactionMs = Math.max(1, Math.round(session.elapsedMs - session.firstSightMs));
-      }
-    }
-
-    const dxAim = pt.x - session.player.x;
-    const dyAim = pt.y - session.player.y;
-    const aimAngle = Math.atan2(dyAim, dxAim);
-
-    const spreadDeg = computeShotSpreadDeg(session.player.speed, spec.maxSpeed, session.weaponKey, shotIdx);
-    const spreadScale = o.spreadScale !== undefined ? Number(o.spreadScale) : 1.0;
-    const rng = o.rng || session.rng || Math.random;
-    const spreadRad = (((rng() * 2 - 1) * spreadDeg * spreadScale) * Math.PI) / 180;
-    const shotAngle = aimAngle + spreadRad;
-    const dirX = Math.cos(shotAngle);
-    const dirY = Math.sin(shotAngle);
-
-    const wallHit = raycastWalls(session.player, dirX, dirY, 1100, session.walls);
-
-    const toEnemyX = session.enemy.x - session.player.x;
-    const toEnemyY = session.enemy.y - session.player.y;
-    const enemyDist = Math.hypot(toEnemyX, toEnemyY);
-    const projAlong = toEnemyX * dirX + toEnemyY * dirY;
-
-    // Wall blocks shot before reaching enemy
-    if (projAlong <= 0 || wallHit.dist < enemyDist - PLAYER_RADIUS * 0.4) {
-      session.accuracyPct = (session.shotsHit / session.shotsFired) * 100;
-      session.lastShotTrace = {
-        x1: session.player.x,
-        y1: session.player.y,
-        x2: wallHit.x,
-        y2: wallHit.y,
-        hit: false,
-        blockedByWall: true,
-        region: "blocked",
-      };
-      return {
-        fired: true,
-        hit: false,
-        blockedByWall: true,
-        region: "blocked",
-        spreadDeg,
-        accurate,
-        speedPct,
-        trace: session.lastShotTrace,
-      };
-    }
-
-    // Distance from ray to enemy center (and angular error)
-    const closestX = session.player.x + dirX * projAlong;
-    const closestY = session.player.y + dirY * projAlong;
-    const perpPx = Math.hypot(session.enemy.x - closestX, session.enemy.y - closestY);
-    const angErrDeg = Math.abs(normalizeAngleDeg(((shotAngle - Math.atan2(toEnemyY, toEnemyX)) * 180) / Math.PI));
-
-    // Also measure click point accuracy relative to enemy silhouette in top-down SVG
-    const aimDistToEnemy = Math.hypot(pt.x - session.enemy.x, pt.y - session.enemy.y);
-
-    let region = "miss";
-    if (perpPx <= 6.5 && (aimDistToEnemy <= 7.5 || spreadScale === 0)) {
-      region = "head";
-    } else if (perpPx <= 12.5 && aimDistToEnemy <= 16) {
-      region = "chest";
-    } else if (perpPx <= 17.5 && aimDistToEnemy <= 22) {
-      region = "stomach";
-    } else if (angErrDeg <= 1.25 && perpPx <= 10) {
-      region = "head";
-    } else if (angErrDeg <= 2.6 && perpPx <= 16) {
-      region = "chest";
-    }
-
-    let dmgRes = null;
-    if (region !== "miss") {
-      session.shotsHit++;
-      if (region === "head") session.headshots++;
-      dmgRes = applyWeaponDamage(session.enemy, session.weaponKey, region);
-      if (session.enemy.hp <= 0) {
-        session.outcome = "win";
-        session.playerTtkMs = session.firstSightMs !== null
-          ? Math.max(1, Math.round(session.elapsedMs - session.firstSightMs))
-          : Math.max(1, Math.round(session.elapsedMs));
-      }
-    }
-
-    session.accuracyPct = (session.shotsHit / session.shotsFired) * 100;
-    const endDist = region !== "miss" ? enemyDist : wallHit.dist;
-    session.lastShotTrace = {
-      x1: session.player.x,
-      y1: session.player.y,
-      x2: session.player.x + dirX * endDist,
-      y2: session.player.y + dirY * endDist,
-      hit: region !== "miss",
-      blockedByWall: false,
-      region,
-    };
-
-    return {
-      fired: true,
-      hit: region !== "miss",
-      blockedByWall: false,
-      region,
-      dmgRes,
-      spreadDeg,
-      accurate,
-      speedPct,
-      trace: session.lastShotTrace,
-    };
   }
 
   // ==================== PREMIER / FACEIT RANK EVALUATION ====================
@@ -1334,7 +997,6 @@
     WEAPON_SPECS,
     REGION_MULTIPLIERS,
     RANK_TIERS,
-    ENTRY_SCENARIOS,
     getWeaponSpec,
     getRankTier,
     stepSource2Movement2D,
@@ -1346,9 +1008,6 @@
     createDuelSession,
     stepDuelTick,
     fireDuelPlayerShot,
-    createEntrySession,
-    stepEntryTick,
-    fireEntryShot,
     evaluateRankBenchmarks,
   };
 
