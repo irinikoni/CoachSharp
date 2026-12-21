@@ -1,20 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
-const simPath = path.resolve(
-  "C:/dev/CSharpSuite/CoachSharp Prototype/src/CoachSharp.App/wwwroot/js/source2-sim.js"
-);
-const modesPath = path.resolve(
-  "C:/dev/CSharpSuite/CoachSharp Prototype/src/CoachSharp.App/wwwroot/js/practice-modes.js"
-);
-const sprayPath = path.resolve(
-  "C:/dev/CSharpSuite/CoachSharp Prototype/src/CoachSharp.App/wwwroot/js/spray.js"
-);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const jsRoot = path.resolve(__dirname, "../../src/CoachSharp.App/wwwroot/js");
+const simPath = path.join(jsRoot, "source2-sim.js");
+const modesPath = path.join(jsRoot, "practice-modes.js");
+const sprayPath = path.join(jsRoot, "spray.js");
 
 const CoachSim = require(simPath);
 
