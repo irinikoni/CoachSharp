@@ -683,6 +683,87 @@ tr[data-open-match]:hover td { background: rgba(255, 255, 255, 0.035); }
   border-radius: 4px;
 }
 
+/* Role badges, Match Summary Hero, Session Strip, H1/H2 Split, Tier Arrows */
+.role-badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 3px;
+  font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1; background: rgba(148, 163, 184, 0.12);
+}
+.role-badge.compact { padding: 1px 6px; font-size: 9.5px; }
+.role-badge.tone-gold { color: #f5a623; background: rgba(245, 166, 35, 0.14); border-color: rgba(245, 166, 35, 0.42); }
+.role-badge.tone-amber { color: #fbbf24; background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.36); }
+.role-badge.tone-emerald { color: #34d399; background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.36); }
+.role-badge.tone-cyan { color: #4fd1c5; background: rgba(79, 209, 197, 0.12); border-color: rgba(79, 209, 197, 0.36); }
+.role-badge.tone-red { color: #f87171; background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.36); }
+
+.home-session-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-top: 8px; padding: 7px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-left: 2px solid #f5a623;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.session-left, .session-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.session-k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+.session-v { font-size: 13px; font-weight: 700; }
+.session-sep { color: var(--text-dim); }
+
+.drawer-role-hero {
+  margin-top: 8px; padding: 10px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid #64748b;
+  border-radius: 4px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.drawer-role-hero.tone-gold { border-left-color: #f5a623; }
+.drawer-role-hero.tone-amber { border-left-color: #fbbf24; }
+.drawer-role-hero.tone-emerald { border-left-color: #34d399; }
+.drawer-role-hero.tone-cyan { border-left-color: #4fd1c5; }
+.drawer-role-hero.tone-red { border-left-color: #f87171; }
+.drawer-role-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drawer-role-tagline { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.drawer-role-reason { font-size: 11px; color: var(--text-dim); }
+.drawer-role-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.drawer-role-mini {
+  padding: 5px 8px; border-radius: 3px; font-size: 11px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-hairline);
+}
+.drawer-role-mini.ok { border-color: rgba(52, 211, 153, 0.25); }
+.drawer-role-mini.err { border-color: rgba(248, 113, 113, 0.25); }
+.drawer-mini-k { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+
+.drawer-sec-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tier-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; }
+.select-xs { height: 22px; padding: 0 6px; font-size: 11px; }
+.kpi-delta { font-size: 10px; font-family: var(--font-mono, monospace); font-weight: 600; margin-left: 3px; }
+.kpi-delta.ok { color: #34d399; }
+.kpi-delta.err { color: #f87171; }
+.drawer-kpi-tier { display: block; font-size: 9.5px; font-family: var(--font-mono, monospace); margin-top: 2px; }
+.tier-arrow.ok { color: #34d399; }
+.tier-arrow.err { color: #f87171; }
+
+.half-tag { font-size: 10px; color: var(--text-dim); margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.half-split-grid {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;
+}
+.half-box {
+  padding: 8px 10px; background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline); border-radius: 3px;
+}
+.half-delta { text-align: center; font-size: 13px; font-weight: 700; min-width: 56px; }
+.half-delta span { font-size: 9.5px; color: var(--text-dim); font-weight: 500; }
+.pmc-quip {
+  font-size: 12px; font-style: italic; color: var(--text);
+  margin: 4px 0 6px; padding-left: 8px;
+  border-left: 2px solid rgba(245, 166, 35, 0.5);
+}
+
 /* Viewport-aware radar map & unified embedded inspector dock */
 .heat-stage {
   display: flex;

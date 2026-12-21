@@ -233,6 +233,25 @@ function renderCoachUtility(r, wrap) {
       : (u.enemies_per_flash ?? 0) < 0.7 && (u.flashes_thrown ?? 0) >= 5
         ? `Only ${(u.enemies_per_flash ?? 0).toFixed(2)} enemies blinded per flash. Learn one pop-flash per site entry.`
         : "Good utility discipline. Keep trading info smokes and pop-flashes for teammates.";
+  const beltAudit = state.coachData?.utility_belt_audit;
+  const beltRows = (beltAudit?.by_map || []).map((m) => `<tr>
+    <td><strong>${esc(m.map_display)}</strong></td>
+    <td class="mono num">${m.matches}</td>
+    <td class="mono num ${m.unused_per_death >= 1.2 ? "st-err" : m.unused_per_death < 0.7 ? "st-ok" : ""}">${m.unused_per_death.toFixed(2)}</td>
+    <td class="mono num">$${Math.round(m.value_per_death).toLocaleString()}</td>
+    <td class="mono num">${m.unused_count}</td>
+    <td class="mono num">${m.early_unused}</td>
+  </tr>`).join("");
+  const beltSection = beltRows ? `
+    <div class="ce-head" style="margin-top:12px;">
+      <span class="section-title">Pre-Round Utility Belt Audit</span>
+      <span class="meta-text mono">${beltAudit.total_unused} nades · $${Number(beltAudit.total_value || 0).toLocaleString()} lost</span>
+    </div>
+    <table class="hl-table">
+      <thead><tr><th>Map</th><th class="num">Matches</th><th class="num">Unused/D</th><th class="num">$/Death</th><th class="num">Total</th><th class="num">Early</th></tr></thead>
+      <tbody>${beltRows}</tbody>
+    </table>
+    <div class="meta-text" style="margin-top:6px;">${esc(beltAudit.tip || "")}</div>` : "";
   wrap.innerHTML = `
     <div class="ce-head"><span class="section-title">Utility Efficiency</span></div>
     <div class="ce-util-grid">
@@ -242,6 +261,7 @@ function renderCoachUtility(r, wrap) {
         <span class="meta-text">${esc(sub)}</span>
       </div>`).join("")}
     </div>
+    ${beltSection}
     <div class="ce-action-note"><strong>Action:</strong> ${esc(utilTip)}</div>`;
 }
 
@@ -298,6 +318,51 @@ function renderCoachBenchmarks(r, wrap) {
       <tbody>${rows}</tbody>
     </table>
     <div class="ce-action-note"><strong>Action:</strong> ${esc(benchTip)}</div>`;
+}
+
+const CS2_SMOKE_LINEUPS = {
+  de_mirage: [
+    { name: "Window", side: "T", kind: "Jump-throw", sx: 878, sy: 342, tx: 468, ty: 452, aim: "From T Spawn trashcan, aim bottom-right of antenna frame" },
+    { name: "Stairs", side: "T", kind: "Stand", sx: 702, sy: 690, tx: 528, ty: 618, aim: "On T Roof ledge, aim between middle stair & wall crease" },
+    { name: "Jungle / Conn", side: "T", kind: "Stand", sx: 702, sy: 690, tx: 468, ty: 642, aim: "On T Roof, aim top corner of left wall recess" },
+    { name: "CT Spawn", side: "T", kind: "Jump-throw", sx: 745, sy: 675, tx: 422, ty: 782, aim: "Back against T Roof pillars, aim middle of wood beam" },
+    { name: "A Ramp (CT)", side: "CT", kind: "Stand", sx: 486, sy: 668, tx: 672, ty: 676, aim: "Bank off ramp wall from Stairs/Ticket" },
+  ],
+  de_dust2: [
+    { name: "Xbox", side: "T", kind: "Jump-throw", sx: 382, sy: 816, tx: 446, ty: 456, aim: "Back corner of T Spawn, aim top corner of arch" },
+    { name: "CT Spawn", side: "T", kind: "Stand", sx: 688, sy: 614, tx: 544, ty: 266, aim: "Long corner crate, bank off A site wall edge" },
+    { name: "Long Cross", side: "T", kind: "Stand", sx: 726, sy: 552, tx: 688, ty: 292, aim: "Behind blue/pit wall, throw deep across Long corner" },
+  ],
+  de_inferno: [
+    { name: "Coffins", side: "T", kind: "Stand", sx: 348, sy: 492, tx: 374, ty: 214, aim: "Wood pile top of Banana, aim center of dark roof corner" },
+    { name: "CT Spawn (B)", side: "T", kind: "Stand", sx: 348, sy: 492, tx: 482, ty: 238, aim: "Banana log, aim top-left of chimney wire" },
+    { name: "Banana Deep", side: "CT", kind: "Run-throw", sx: 468, sy: 256, tx: 368, ty: 542, aim: "Early CT round start off right wall arch" },
+  ],
+  de_anubis: [
+    { name: "Connector (Mid)", side: "T", kind: "Jump-throw", sx: 492, sy: 804, tx: 488, ty: 488, aim: "Bridge corner, aim right edge of stone ornament" },
+    { name: "A Heaven", side: "T", kind: "Stand", sx: 696, sy: 590, tx: 690, ty: 312, aim: "A Main wall seam, aim mid window frame" },
+  ],
+  de_nuke: [
+    { name: "Garage / Red", side: "T", kind: "Jump-throw", sx: 362, sy: 690, tx: 562, ty: 618, aim: "T Spawn truck corner, aim right corner of silo" },
+    { name: "Outside Cross", side: "T", kind: "Jump-throw", sx: 382, sy: 668, tx: 602, ty: 556, aim: "T Roof rail, aim corner of AC unit" },
+  ],
+};
+
+function buildSmokeLineupsSvg(mapKey, zScale) {
+  const list = CS2_SMOKE_LINEUPS[mapKey.toLowerCase()];
+  if (!list || !list.length) return "";
+  return `<g class="smoke-lineups-layer">${list.map((l, idx) => {
+    const mx = (l.sx + l.tx) * 0.5;
+    const my = Math.min(l.sy, l.ty) - 65;
+    const col = l.side === "CT" ? "#38BDF8" : "#F5A623";
+    return `<g class="lineup-item" data-lineup-idx="${idx}">
+      <title>${esc(`${l.name} (${l.side} · ${l.kind}): ${l.aim}`)}</title>
+      <path d="M${l.sx} ${l.sy} Q${mx} ${my} ${l.tx} ${l.ty}" fill="none" stroke="${col}" stroke-width="${(3.2 * zScale).toFixed(2)}" stroke-dasharray="${(10 * zScale).toFixed(1)} ${(6 * zScale).toFixed(1)}" opacity="0.86"/>
+      <circle cx="${l.sx}" cy="${l.sy}" r="${(9 * zScale).toFixed(2)}" fill="#0B0E14" stroke="${col}" stroke-width="${(3 * zScale).toFixed(2)}"/>
+      <circle cx="${l.tx}" cy="${l.ty}" r="${(26 * zScale).toFixed(2)}" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" stroke-width="${(2.2 * zScale).toFixed(2)}" stroke-dasharray="${(6 * zScale).toFixed(1)} ${(4 * zScale).toFixed(1)}"/>
+      <text x="${l.tx}" y="${(l.ty + 5 * zScale).toFixed(1)}" text-anchor="middle" font-size="${(16 * zScale).toFixed(1)}" font-weight="700" fill="#E6EDF3" stroke="#0B0E14" stroke-width="${(3 * zScale).toFixed(2)}" paint-order="stroke" font-family="JetBrains Mono, monospace">${esc(l.name)}</text>
+    </g>`;
+  }).join("")}</g>`;
 }
 
 const CS2_RADARS = {
@@ -490,6 +555,14 @@ function renderCoachHeatmaps(r, wrap) {
     </button>`;
   }).join("");
 
+  const showLineups = Boolean(state.coachHeatShowLineups);
+  const lineupCount = (CS2_SMOKE_LINEUPS[selMap.toLowerCase()] || []).length;
+  const lineupToggle = lineupCount > 0
+    ? `<button class="heat-kind-btn${showLineups ? " on" : ""}" type="button" id="btn-heat-lineups" aria-pressed="${showLineups}" title="Show SVG smoke lineup arcs">
+        <i class="spray-leg-dot" style="background:#38BDF8"></i>Lineups<span class="heat-kind-cnt mono">${lineupCount}</span>
+      </button>`
+    : "";
+  const lineupSvg = showLineups ? buildSmokeLineupsSvg(selMap, zScale) : "";
   const zoomPctLabel = view.z <= 1.01 ? "100%" : `${view.z.toFixed(1)}x`;
   const zoomControls = `
     <div class="heat-zoom-group" title="Scroll wheel to zoom · Drag to pan · Double-click to zoom in">
@@ -709,7 +782,7 @@ function renderCoachHeatmaps(r, wrap) {
       <div class="bar-group">
         <div class="spray-weapon-pills">${sides}</div>
         ${levelControls}
-        <div class="heat-kind-group">${kindToggles}</div>
+        <div class="heat-kind-group">${kindToggles}${lineupToggle}</div>
         ${zoomControls}
       </div>
     </div>
@@ -720,6 +793,7 @@ function renderCoachHeatmaps(r, wrap) {
           <svg viewBox="${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.vw.toFixed(1)} ${view.vw.toFixed(1)}" class="heat-svg${view.z > 1.01 ? " is-zoomed" : ""}" role="img" aria-label="Interactive 2D match event radar for ${esc(selMap)}${isMultiLevel && levelFilter !== "all" ? ` (${esc(levelFilter)})` : ""}">
             <rect x="0" y="0" width="1024" height="1024" fill="#0B0E14" data-heat-bg="1" />
             ${bgSvg}
+            ${lineupSvg}
             <g id="heat-sightline-layer" pointer-events="none">${buildSightlineMarkup(selectedIdx, zScale)}</g>
             <g id="heat-dots-layer">${circles}</g>
           </svg>
@@ -734,6 +808,10 @@ function renderCoachHeatmaps(r, wrap) {
   const zOutBtn = wrap.querySelector("#btn-heat-zout");
   const zResetBtn = wrap.querySelector("#btn-heat-zreset");
   const zInBtn = wrap.querySelector("#btn-heat-zin");
+  wrap.querySelector("#btn-heat-lineups")?.addEventListener("click", () => {
+    state.coachHeatShowLineups = !state.coachHeatShowLineups;
+    renderCoachHeatmaps(r, wrap);
+  });
 
   const updateSelection = (nextIdx) => {
     selectedIdx = (nextIdx >= 0 && nextIdx < ptMeta.length) ? nextIdx : -1;

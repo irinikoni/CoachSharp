@@ -339,6 +339,14 @@ internal sealed class CoachIpcHandler
         long? lastTs = filtered.Count > 0 ? filtered.Max(m => m.PlayedAtUtc) : null;
 
         var report = CoachingEngine.BuildReport(filtered);
+        var matchRoles = new Dictionary<string, MatchRoleBadge>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in filtered)
+        {
+            if (!string.IsNullOrEmpty(row.MatchId))
+                matchRoles[row.MatchId] = MatchRoleClassifier.Classify(row);
+        }
+        var latestSession = MatchRoleClassifier.BuildSessionRollups(filtered).FirstOrDefault();
+        var utilityBeltAudit = MatchRoleClassifier.BuildUtilityBeltAudit(filtered);
 
         var playersArr = new JsonArray();
         foreach (var p in coachedPlayers.OrderByDescending(x => localSids.Contains(x.SteamId64)).ThenByDescending(x => x.Matches))
@@ -380,6 +388,9 @@ internal sealed class CoachIpcHandler
             ["available_maps"] = mapsArr,
             ["clipper_exe_found"] = ClipperPresenceDetector.FindExecutablePath() != null,
             ["clipper_github_url"] = ClipperGitHubUrl,
+            ["match_roles"] = JsonSerializer.SerializeToNode(matchRoles, CoreJsonContext.Default.DictionaryStringMatchRoleBadge),
+            ["latest_session"] = latestSession != null ? JsonSerializer.SerializeToNode(latestSession, CoreJsonContext.Default.MatchSessionRollup) : null,
+            ["utility_belt_audit"] = JsonSerializer.SerializeToNode(utilityBeltAudit, CoreJsonContext.Default.UtilityBeltAudit),
             ["report"] = JsonSerializer.SerializeToNode(report, CoreJsonContext.Default.CoachReport),
         };
     }
@@ -408,6 +419,12 @@ internal sealed class CoachIpcHandler
         if (row == null) return null;
 
         var report = CoachingEngine.BuildReport([row]);
+        var baselineRows = rows.Where(r => !string.Equals(r.MatchId, row.MatchId, StringComparison.OrdinalIgnoreCase)).Take(25).ToList();
+        var baselineReport = baselineRows.Count > 0 ? CoachingEngine.BuildReport(baselineRows) : null;
+        var role = MatchRoleClassifier.Classify(row, report);
+        var deltas = MatchRoleClassifier.BuildBaselineDeltas(report, baselineReport);
+        var halfSplit = MatchRoleClassifier.BuildHalfSplit(row);
+        var belt = MatchRoleClassifier.BuildUtilityBeltAudit([row]);
         return new JsonObject
         {
             ["match_id"] = row.MatchId,
@@ -423,6 +440,10 @@ internal sealed class CoachIpcHandler
             ["clipper_exe_found"] = ClipperPresenceDetector.FindExecutablePath() != null,
             ["clipper_github_url"] = ClipperGitHubUrl,
             ["demo_found"] = FindDemoPathForMatch(row.MatchId) != null,
+            ["role"] = JsonSerializer.SerializeToNode(role, CoreJsonContext.Default.MatchRoleBadge),
+            ["baseline_deltas"] = JsonSerializer.SerializeToNode(deltas, CoreJsonContext.Default.ListMatchMetricDelta),
+            ["half_split"] = JsonSerializer.SerializeToNode(halfSplit, CoreJsonContext.Default.MatchHalfSplit),
+            ["utility_belt"] = JsonSerializer.SerializeToNode(belt, CoreJsonContext.Default.UtilityBeltAudit),
             ["report"] = JsonSerializer.SerializeToNode(report, CoreJsonContext.Default.CoachReport),
         };
     }

@@ -18,6 +18,9 @@ const state = {
   coachSort: { tab: "", col: "", dir: "desc" },
   matchSort: { col: "", dir: "desc" },
   weaponSort: { col: "kills", dir: "desc" },
+  benchTierIdx: (() => {
+    try { const v = parseInt(localStorage.getItem("coachBenchTier") || "2", 10); return v >= 0 && v <= 3 ? v : 2; } catch { return 2; }
+  })(),
   liveRounds: [],
   liveStatus: null,
   seenMatchIds: null,
@@ -166,11 +169,60 @@ function switchTab(tab) {
 
 function renderCoachViews(r) {
   if (!r) return;
+  renderHomeSessionStrip(state.coachData?.latest_session);
   renderHomeHub(r);
   renderOverviewMatches(r);
   renderMechanicsView(r);
   renderTacticsView(r);
   renderMapsView(r);
+}
+
+function renderRoleBadgeHtml(role, compact = false) {
+  if (!role || !role.label) return "";
+  const tone = ["gold", "amber", "emerald", "cyan", "red", "slate"].includes(role.tone) ? role.tone : "slate";
+  const tip = [role.tagline, role.reason].filter(Boolean).join(" · ");
+  return `<span class="role-badge tone-${tone}${compact ? " compact" : ""}" title="${esc(tip)}">${esc(role.label)}</span>`;
+}
+
+function formatTierArrow(key, val) {
+  if (val == null || !Number.isFinite(val) || typeof COACH_BENCHMARKS === "undefined") return "";
+  const b = COACH_BENCHMARKS.find((x) => x.key === key);
+  if (!b) return "";
+  const idx = Math.max(0, Math.min(3, state.benchTierIdx ?? 2));
+  const target = b.tiers[idx];
+  const diff = val - target;
+  const ok = b.higherBetter ? diff >= 0 : diff <= 0;
+  const absTxt = b.unit === "ms" ? `${Math.round(Math.abs(diff))}ms` : b.unit === "°" ? `${Math.abs(diff).toFixed(1)}°` : `${Math.abs(diff).toFixed(key === "score" ? 2 : 0)}${b.unit}`;
+  const arrow = ok ? "▲" : "▼";
+  const label = typeof BENCH_LABELS !== "undefined" ? BENCH_LABELS[idx] : "Tier";
+  return `<span class="tier-arrow ${ok ? "ok" : "err"}" title="vs ${esc(label)} target (${target}${b.unit})">${arrow} ${absTxt}</span>`;
+}
+
+function renderHomeSessionStrip(session) {
+  const el = $("home-session-strip");
+  if (!el) return;
+  if (!session || !session.matches) {
+    el.classList.add("hidden");
+    el.innerHTML = "";
+    return;
+  }
+  const day = session.end_utc ? fmtShortMatchDate(session.end_utc) : "";
+  const wlCls = session.wins > session.losses ? "st-ok" : session.wins < session.losses ? "st-err" : "";
+  el.classList.remove("hidden");
+  el.innerHTML = `
+    <div class="session-left">
+      <span class="session-k">Latest Session${day ? ` · ${esc(day)}` : ""}</span>
+      <span class="session-v mono ${wlCls}">${session.wins}W–${session.losses}L</span>
+      <span class="meta-text mono">${session.matches} match${session.matches === 1 ? "" : "es"}</span>
+      <span class="session-sep">·</span>
+      <span class="meta-text mono"><strong>${Number(session.avg_rating || 0).toFixed(2)}</strong> Score</span>
+      <span class="meta-text mono"><strong>${Number(session.avg_adr || 0).toFixed(0)}</strong> ADR</span>
+      ${session.top_role ? `<span class="role-badge compact tone-cyan">${esc(session.top_role)}</span>` : ""}
+    </div>
+    <div class="session-right meta-text">
+      ${session.best_map ? `<span>Best: <strong>${esc(session.best_map)}</strong></span>` : ""}
+      ${session.top_leak ? `<span>Focus: <strong>${esc(session.top_leak)}</strong></span>` : ""}
+    </div>`;
 }
 
 function renderHomeHub(r) {
@@ -296,6 +348,7 @@ function renderOverviewMatches(r) {
   if (!head || !body) return;
 
   const clipperFound = Boolean(state.coachData?.clipper_exe_found);
+  const rolesByMatch = state.coachData?.match_roles || {};
   const hlByMatch = new Map();
   for (const p of (r.heatmap_points || [])) {
     if (p.k !== "k" || !p.mid || !p.r) continue;
@@ -352,6 +405,7 @@ function renderOverviewMatches(r) {
           <div class="match-card-top">
             <span class="match-card-wl ${t.won ? "win" : "loss"}">${t.won ? "WIN" : "LOSS"}</span>
             <strong class="match-card-map">${esc(t.map)}</strong>
+            ${renderRoleBadgeHtml(rolesByMatch[t.match_id], true)}
             <span class="meta-text mono">${esc(fmtShortMatchDate(t.played_at_utc))}</span>
           </div>
           <div class="match-card-stats mono">
@@ -372,7 +426,7 @@ function renderOverviewMatches(r) {
 
   // Expanded full-metrics table across all matches
   const cols = [
-    ["map", "Map", false], ["won", "W/L", false], ["kills", "K/D/A", true],
+    ["map", "Map", false], ["won", "W/L", false], ["", "Role", false], ["kills", "K/D/A", true],
     ["rating", "Score", true], ["adr", "ADR", true], ["kast_pct", "KAST", true],
     ["hs_pct", "HS%", true], ["counter_strafe_pct", "Strafe%", true],
     ["ttd_ms", "TTD", true], ["crosshair_err_deg", "Pre-aim", true],
@@ -394,6 +448,7 @@ function renderOverviewMatches(r) {
     return `<tr data-open-match="${esc(t.match_id)}" title="Click to review match &amp; possible highlights">
     <td><strong>${esc(t.map)}</strong> <span class="meta-text mono">${esc(fmtShortMatchDate(t.played_at_utc))}</span></td>
     <td class="${t.won ? "coach-won" : "coach-lost"}"><strong>${t.won ? "W" : "L"}</strong></td>
+    <td>${renderRoleBadgeHtml(rolesByMatch[t.match_id], true) || `<span class="meta-text">—</span>`}</td>
     <td class="mono num">${t.kills}/${t.deaths}/${t.assists}</td>
     <td class="mono num">${t.rating.toFixed(2)}</td>
     <td class="mono num">${t.adr.toFixed(1)}</td>
@@ -570,24 +625,83 @@ async function openMatchDrawer(matchId) {
       return;
     }
     const r = detail.report;
+    const role = detail.role || null;
+    const deltas = Array.isArray(detail.baseline_deltas) ? detail.baseline_deltas : [];
+    const deltaMap = new Map(deltas.map((x) => [x.key, x]));
+    const hs = detail.half_split || null;
+    const belt = detail.utility_belt || null;
     const wlCls = detail.won ? "win" : "loss";
     const wlTxt = detail.won ? "WIN" : "LOSS";
     if (title) {
       title.innerHTML = `<span>${esc(detail.map_display)}</span>
         <span class="drawer-wl ${wlCls}">${wlTxt} ${detail.rounds_won}–${Math.max(0, detail.rounds_played - detail.rounds_won)}</span>
+        ${renderRoleBadgeHtml(role, true)}
         <span class="meta-text mono">${esc(fmtShortMatchDate(detail.played_at_utc))}</span>`;
     }
 
+    const fmtBaseDelta = (key) => {
+      const dm = deltaMap.get(key);
+      if (!dm || dm.delta === 0) return "";
+      const sign = dm.delta > 0 ? "+" : "";
+      const valTxt = key === "score" ? dm.delta.toFixed(2) : dm.unit === "ms" ? `${Math.round(dm.delta)}ms` : `${dm.delta.toFixed(1)}${dm.unit}`;
+      return `<span class="kpi-delta ${dm.better ? "ok" : "err"}" title="vs your rolling average (${dm.baseline}${dm.unit})">${sign}${valTxt}</span>`;
+    };
+
     const kpis = [
-      ["Score", r.local_score.toFixed(2)],
-      ["K / D / A", `${detail.kills}/${detail.deaths}/${detail.assists}`],
-      ["ADR", r.adr.toFixed(1)],
-      ["KAST", `${r.kast_pct.toFixed(0)}%`],
-      ["HS%", `${r.hs_pct.toFixed(0)}%`],
-      ["Strafe%", `${r.counter_strafe_pct.toFixed(0)}%`],
-      ["TTD", r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—"],
-      ["Pre-aim", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—"],
+      ["score", "Score", r.local_score.toFixed(2), null],
+      ["kda", "K / D / A", `${detail.kills}/${detail.deaths}/${detail.assists}`, null],
+      ["adr", "ADR", r.adr.toFixed(1), r.adr],
+      ["kast", "KAST", `${r.kast_pct.toFixed(0)}%`, r.kast_pct],
+      ["hs", "HS%", `${r.hs_pct.toFixed(0)}%`, r.rifle_hs_pct ?? r.hs_pct],
+      ["strafe", "Strafe%", `${r.counter_strafe_pct.toFixed(0)}%`, r.counter_strafe_pct],
+      ["ttd", "TTD", r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—", r.avg_ttd_ms],
+      ["preaim", "Pre-aim", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—", r.avg_crosshair_err_deg],
     ];
+
+    const topWinCard = (r.cards || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+    const topLeakSpot = (r.weak_spots || [])[0];
+    const tierOptions = (typeof BENCH_LABELS !== "undefined" ? BENCH_LABELS : ["Silver / Nova", "MG / DMG", "LE / FACEIT 6", "FACEIT 10+"])
+      .map((lbl, idx) => `<option value="${idx}"${idx === (state.benchTierIdx ?? 2) ? " selected" : ""}>${esc(lbl)}</option>`).join("");
+
+    const roleHeroHtml = role ? `
+      <div class="drawer-role-hero tone-${esc(role.tone || "slate")}">
+        <div class="drawer-role-top">
+          ${renderRoleBadgeHtml(role, false)}
+          <span class="drawer-role-tagline">${esc(role.tagline || "")}</span>
+        </div>
+        <div class="drawer-role-reason mono">${esc(role.reason || "")}</div>
+        <div class="drawer-role-split">
+          <div class="drawer-role-mini ok"><span class="drawer-mini-k">Top Strength</span><span>${esc(topWinCard ? `${topWinCard.label} ${topWinCard.score}/100` : `${r.adr.toFixed(0)} ADR`)}</span></div>
+          <div class="drawer-role-mini err"><span class="drawer-mini-k">Top Leak</span><span>${esc(topLeakSpot ? `${topLeakSpot.title} (${topLeakSpot.metric})` : "Clean match")}</span></div>
+        </div>
+      </div>` : "";
+
+    const halfHtml = hs && (hs.h1_rounds > 0 || hs.h2_rounds > 0) ? `
+      <div class="drawer-section">
+        <div class="drawer-sec-title">Half Split (H1 vs H2) <span class="half-tag mono">${esc(hs.tag || "")}</span></div>
+        <div class="half-split-grid">
+          <div class="half-box">
+            <span class="drawer-kpi-lbl">Half 1${hs.h1_side ? ` · ${esc(hs.h1_side)}` : ""} (${hs.h1_rounds}R)</span>
+            <span class="drawer-kpi-val mono">${Number(hs.h1_adr || 0).toFixed(1)} ADR</span>
+            <span class="meta-text mono">${Number(hs.h1_kd || 0).toFixed(2)} K/D</span>
+          </div>
+          <div class="half-delta mono ${hs.delta_adr >= 0 ? "st-ok" : "st-err"}">${hs.delta_adr >= 0 ? "+" : ""}${Number(hs.delta_adr || 0).toFixed(1)}<br><span>ADR</span></div>
+          <div class="half-box">
+            <span class="drawer-kpi-lbl">Half 2${hs.h2_side ? ` · ${esc(hs.h2_side)}` : ""} (${hs.h2_rounds}R)</span>
+            <span class="drawer-kpi-val mono">${Number(hs.h2_adr || 0).toFixed(1)} ADR</span>
+            <span class="meta-text mono">${Number(hs.h2_kd || 0).toFixed(2)} K/D</span>
+          </div>
+        </div>
+      </div>` : "";
+
+    const beltHtml = belt && belt.total_deaths > 0 ? `
+      <div class="drawer-section">
+        <div class="drawer-sec-title">Pre-Round Utility Belt</div>
+        <div class="ce-kv-grid">
+          <div class="ce-kv"><span class="ce-k">Unused / Death</span><span class="ce-v mono">${Number(belt.unused_per_death || 0).toFixed(2)}</span><span class="meta-text">${belt.total_unused} nades total</span></div>
+          <div class="ce-kv"><span class="ce-k">Value Lost</span><span class="ce-v mono">$${Number(belt.total_value || 0).toLocaleString()}</span><span class="meta-text">$${Math.round(belt.value_per_death || 0)}/death · ${belt.early_unused || 0} early</span></div>
+        </div>
+      </div>` : "";
 
     const pillars = (r.cards || []).map((c) => {
       const sev = c.score >= 80 ? "sev-ok" : c.score < 40 ? "sev-err" : "";
@@ -642,13 +756,25 @@ async function openMatchDrawer(matchId) {
     body.innerHTML = `
       <div class="drawer-section">
         <div class="drawer-match-id mono">${esc(detail.match_id)}</div>
+        ${roleHeroHtml}
       </div>
       <div class="drawer-section">
-        <div class="drawer-sec-title">Match Summary</div>
+        <div class="drawer-sec-head-row">
+          <div class="drawer-sec-title" style="margin-bottom:0;">Match Summary</div>
+          <label class="tier-picker meta-text">vs tier
+            <select id="sel-drawer-bench-tier" class="select select-xs">${tierOptions}</select>
+          </label>
+        </div>
         <div class="drawer-kpi-strip">
-          ${kpis.map(([l, v]) => `<div class="drawer-kpi-cell"><span class="drawer-kpi-lbl">${esc(l)}</span><span class="drawer-kpi-val">${esc(v)}</span></div>`).join("")}
+          ${kpis.map(([key, l, v, raw]) => `<div class="drawer-kpi-cell">
+            <span class="drawer-kpi-lbl">${esc(l)}</span>
+            <span class="drawer-kpi-val">${esc(v)} ${fmtBaseDelta(key)}</span>
+            ${raw != null ? `<span class="drawer-kpi-tier" data-tier-key="${esc(key)}" data-tier-val="${raw}">${formatTierArrow(key, raw)}</span>` : ""}
+          </div>`).join("")}
         </div>
       </div>
+      ${halfHtml}
+      ${beltHtml}
       <div class="drawer-section">
         <div class="drawer-sec-title">Possible Highlights &amp; Clipper</div>
         ${hlRowsHtml}
@@ -674,6 +800,13 @@ async function openMatchDrawer(matchId) {
         <div class="drawer-sec-title">Match Leaks &amp; Action Notes</div>
         <div class="coach-spots">${spots || `<div class="meta-text">No major leaks flagged in this match.</div>`}</div>
       </div>`;
+    $("sel-drawer-bench-tier")?.addEventListener("change", (ev) => {
+      state.benchTierIdx = parseInt(ev.target.value, 10) || 0;
+      try { localStorage.setItem("coachBenchTier", String(state.benchTierIdx)); } catch {}
+      body.querySelectorAll("[data-tier-key][data-tier-val]").forEach((el) => {
+        el.innerHTML = formatTierArrow(el.dataset.tierKey, parseFloat(el.dataset.tierVal));
+      });
+    });
   } catch (err) {
     body.innerHTML = `<div class="view-empty-hint">Failed to load match: ${esc(err.message)}</div>`;
   }
@@ -773,12 +906,14 @@ async function showPostMatchSummaryCard(matchId, steamid64) {
       <div class="pmc-head">
         <div class="bar-group">
           <span class="drawer-wl ${wlCls}">${wlTxt}</span>
+          ${renderRoleBadgeHtml(detail.role, true)}
           <strong>${esc(detail.map_display)}</strong>
           <span class="meta-text mono">${detail.rounds_won}-${Math.max(0, detail.rounds_played - detail.rounds_won)}</span>
         </div>
         <button class="btn-ghost" type="button" id="btn-close-post-match" aria-label="Dismiss match summary">✕</button>
       </div>
       <div class="pmc-sub meta-text mono">${detail.kills}/${detail.deaths}/${detail.assists} · ${r.adr.toFixed(0)} ADR · ${r.local_score.toFixed(2)} score</div>
+      ${detail.role?.tagline ? `<div class="pmc-quip">${esc(detail.role.tagline)}</div>` : ""}
       <div class="pmc-sec">
         <span class="pmc-lbl">Highlights &amp; wins</span>
         <ul class="pmc-list pmc-ok">${positives.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>

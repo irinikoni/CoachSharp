@@ -210,39 +210,119 @@ function ensureSprayAudioContext() {
   }
 }
 
-function playSprayShotTick(bulletNum) {
+let _sprayNoiseBuf = null;
+let _sprayClipCurve = null;
+
+// Per-weapon procedural CS2-style foley synthesis (compressed, tight tails, zero ripped Valve audio).
+const SPRAY_AUDIO_PROFILES = {
+  ak47:   { fStart: 180, fEnd: 46,  punchDur: 0.115, punchGain: 0.42, noiseFreq: 780,  noiseQ: 0.70, noiseDur: 0.195, noiseGain: 0.48, crackFreq: 2150, crackGain: 0.28, tailDur: 0.22, drive: 2.8, suppressed: false },
+  m4a4:   { fStart: 220, fEnd: 64,  punchDur: 0.095, punchGain: 0.30, noiseFreq: 1220, noiseQ: 0.85, noiseDur: 0.170, noiseGain: 0.44, crackFreq: 2800, crackGain: 0.28, tailDur: 0.18, drive: 2.4, suppressed: false },
+  m4a1s:  { fStart: 260, fEnd: 98,  punchDur: 0.068, punchGain: 0.16, noiseFreq: 1180, noiseQ: 1.15, noiseDur: 0.118, noiseGain: 0.32, crackFreq: 2250, crackGain: 0.24, tailDur: 0.12, drive: 1.6, suppressed: true  },
+  galilar:{ fStart: 200, fEnd: 56,  punchDur: 0.100, punchGain: 0.34, noiseFreq: 960,  noiseQ: 0.80, noiseDur: 0.175, noiseGain: 0.42, crackFreq: 2400, crackGain: 0.25, tailDur: 0.19, drive: 2.5, suppressed: false },
+  famas:  { fStart: 240, fEnd: 72,  punchDur: 0.088, punchGain: 0.25, noiseFreq: 1380, noiseQ: 0.95, noiseDur: 0.155, noiseGain: 0.38, crackFreq: 3100, crackGain: 0.24, tailDur: 0.16, drive: 2.2, suppressed: false },
+  aug:    { fStart: 208, fEnd: 60,  punchDur: 0.098, punchGain: 0.32, noiseFreq: 1080, noiseQ: 0.82, noiseDur: 0.178, noiseGain: 0.42, crackFreq: 2600, crackGain: 0.26, tailDur: 0.18, drive: 2.4, suppressed: false },
+  sg553:  { fStart: 176, fEnd: 48,  punchDur: 0.110, punchGain: 0.38, noiseFreq: 840,  noiseQ: 0.72, noiseDur: 0.190, noiseGain: 0.45, crackFreq: 2200, crackGain: 0.26, tailDur: 0.20, drive: 2.6, suppressed: false },
+  mp9:    { fStart: 360, fEnd: 135, punchDur: 0.056, punchGain: 0.16, noiseFreq: 1850, noiseQ: 1.05, noiseDur: 0.110, noiseGain: 0.36, crackFreq: 3400, crackGain: 0.24, tailDur: 0.11, drive: 2.0, suppressed: false },
+  mac10:  { fStart: 320, fEnd: 118, punchDur: 0.062, punchGain: 0.19, noiseFreq: 1620, noiseQ: 1.00, noiseDur: 0.120, noiseGain: 0.37, crackFreq: 3150, crackGain: 0.22, tailDur: 0.12, drive: 2.1, suppressed: false },
+  mp7:    { fStart: 310, fEnd: 112, punchDur: 0.064, punchGain: 0.20, noiseFreq: 1520, noiseQ: 0.96, noiseDur: 0.126, noiseGain: 0.36, crackFreq: 3000, crackGain: 0.22, tailDur: 0.13, drive: 2.1, suppressed: false },
+  ump45:  { fStart: 210, fEnd: 68,  punchDur: 0.088, punchGain: 0.30, noiseFreq: 860,  noiseQ: 0.88, noiseDur: 0.150, noiseGain: 0.40, crackFreq: 2100, crackGain: 0.20, tailDur: 0.15, drive: 2.3, suppressed: false },
+  p90:    { fStart: 340, fEnd: 126, punchDur: 0.054, punchGain: 0.17, noiseFreq: 1700, noiseQ: 1.02, noiseDur: 0.108, noiseGain: 0.34, crackFreq: 3300, crackGain: 0.22, tailDur: 0.11, drive: 2.0, suppressed: false },
+  awp:    { fStart: 132, fEnd: 32,  punchDur: 0.220, punchGain: 0.56, noiseFreq: 560,  noiseQ: 0.55, noiseDur: 0.360, noiseGain: 0.58, crackFreq: 1900, crackGain: 0.34, tailDur: 0.40, drive: 3.1, suppressed: false },
+  deagle: { fStart: 165, fEnd: 44,  punchDur: 0.135, punchGain: 0.44, noiseFreq: 900,  noiseQ: 0.68, noiseDur: 0.240, noiseGain: 0.50, crackFreq: 2550, crackGain: 0.32, tailDur: 0.25, drive: 2.9, suppressed: false },
+};
+
+function getSprayNoiseBuffer(ac) {
+  if (_sprayNoiseBuf && _sprayNoiseBuf.sampleRate === ac.sampleRate) return _sprayNoiseBuf;
+  const len = Math.floor(ac.sampleRate * 0.45);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  _sprayNoiseBuf = buf;
+  return buf;
+}
+
+function getSpraySoftClipCurve() {
+  if (_sprayClipCurve) return _sprayClipCurve;
+  const n = 256;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = Math.tanh(x * 2.4);
+  }
+  _sprayClipCurve = curve;
+  return curve;
+}
+
+function playSprayShotTick(bulletNum, weaponKey) {
   if (!isSprayAudioEnabled()) return;
   const ac = ensureSprayAudioContext();
   if (!ac || ac.state === "closed") return;
   try {
     const now = ac.currentTime;
+    const rawKey = String(weaponKey || (typeof state !== "undefined" ? state.coachSprayWeapon : "") || "ak47").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const prof = SPRAY_AUDIO_PROFILES[rawKey] || SPRAY_AUDIO_PROFILES.ak47;
+    const jitter = 0.96 + Math.random() * 0.08;
     const isFirst = bulletNum === 1;
+    const amp = isFirst ? 1.0 : 0.9;
 
-    // Low mechanical thump
+    // Shared soft-clipping bus gives that tight, compressed game-foley transient
+    const bus = ac.createGain();
+    bus.gain.value = (prof.drive || 2.2) * 0.42 * amp;
+    const shaper = ac.createWaveShaper();
+    shaper.curve = getSpraySoftClipCurve();
+    shaper.oversample = "2x";
+    const master = ac.createGain();
+    master.gain.value = 0.48;
+    bus.connect(shaper);
+    shaper.connect(master);
+    master.connect(ac.destination);
+
+    // 1. Low-end body thump / chamber recoil
     const thump = ac.createOscillator();
     const thumpGain = ac.createGain();
-    thump.type = "triangle";
-    thump.frequency.setValueAtTime(isFirst ? 195 : 170, now);
-    thump.frequency.exponentialRampToValueAtTime(52, now + 0.044);
-    thumpGain.gain.setValueAtTime(isFirst ? 0.22 : 0.17, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+    thump.type = prof.suppressed ? "sine" : "triangle";
+    thump.frequency.setValueAtTime(prof.fStart * jitter, now);
+    thump.frequency.exponentialRampToValueAtTime(prof.fEnd, now + prof.punchDur);
+    thumpGain.gain.setValueAtTime(prof.punchGain, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + prof.punchDur + 0.02);
     thump.connect(thumpGain);
-    thumpGain.connect(ac.destination);
+    thumpGain.connect(bus);
     thump.start(now);
-    thump.stop(now + 0.055);
+    thump.stop(now + prof.punchDur + 0.025);
 
-    // Crisp transient click for clear RPM pacing
-    const click = ac.createOscillator();
-    const clickGain = ac.createGain();
-    click.type = "square";
-    click.frequency.setValueAtTime(isFirst ? 1850 : 1450, now);
-    click.frequency.exponentialRampToValueAtTime(380, now + 0.012);
-    clickGain.gain.setValueAtTime(isFirst ? 0.075 : 0.055, now);
-    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
-    click.connect(clickGain);
-    clickGain.connect(ac.destination);
-    click.start(now);
-    click.stop(now + 0.018);
+    // 2. Filtered noise blast (main report + tighter game-foley decay)
+    const noiseBuf = getSprayNoiseBuffer(ac);
+    const blast = ac.createBufferSource();
+    blast.buffer = noiseBuf;
+    const bp = ac.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(prof.noiseFreq * jitter, now);
+    bp.frequency.exponentialRampToValueAtTime(Math.max(220, prof.noiseFreq * 0.48), now + prof.noiseDur);
+    bp.Q.value = prof.noiseQ;
+    const blastGain = ac.createGain();
+    blastGain.gain.setValueAtTime(prof.noiseGain, now);
+    blastGain.gain.exponentialRampToValueAtTime(0.0001, now + prof.noiseDur);
+    blast.connect(bp);
+    bp.connect(blastGain);
+    blastGain.connect(bus);
+    blast.start(now);
+    blast.stop(now + prof.noiseDur + 0.015);
+
+    // 3. Crisp high-frequency bolt / gas crack (kept present even on suppressed M4A1-S)
+    const crack = ac.createBufferSource();
+    crack.buffer = noiseBuf;
+    const hp = ac.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(prof.crackFreq * jitter, now);
+    const crackDur = prof.suppressed ? 0.042 : 0.055;
+    const crackGain = ac.createGain();
+    crackGain.gain.setValueAtTime(prof.crackGain, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + crackDur);
+    crack.connect(hp);
+    hp.connect(crackGain);
+    crackGain.connect(bus);
+    crack.start(now);
+    crack.stop(now + crackDur + 0.01);
   } catch {}
 }
 
@@ -872,7 +952,7 @@ function renderSprayPractice(wrap, r) {
     const near = errTorso <= nearRadiusDeg;
     const errDeg = Math.min(errTorso, errHead);
     impacts.push({ xDeg, yDeg, errDeg, hit, near, headshot });
-    playSprayShotTick(bulletIdx + 1);
+    playSprayShotTick(bulletIdx + 1, state.coachSprayWeapon);
     bulletIdx++;
     updateHud();
   };

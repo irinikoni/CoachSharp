@@ -759,28 +759,61 @@
     const buildStaticSvg = (sc) => {
       const gridLines = [];
       for (let gx = 40; gx < 800; gx += 40) {
-        gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="520" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>`);
+        const major = gx % 160 === 0;
+        gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="520" stroke="rgba(255,255,255,${major ? "0.055" : "0.024"})" stroke-width="1"/>`);
       }
       for (let gy = 40; gy < 520; gy += 40) {
-        gridLines.push(`<line x1="0" y1="${gy}" x2="800" y2="${gy}" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>`);
+        const major = gy % 160 === 0;
+        gridLines.push(`<line x1="0" y1="${gy}" x2="800" y2="${gy}" stroke="rgba(255,255,255,${major ? "0.055" : "0.024"})" stroke-width="1"/>`);
       }
-      const zones = (sc.siteZones || []).map((z) =>
-        `<g>
-          <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="4" fill="rgba(56,189,248,0.04)" stroke="rgba(56,189,248,0.20)" stroke-dasharray="4 4"/>
-          <text x="${z.x + z.w * 0.5}" y="${z.y + 16}" text-anchor="middle" font-size="11" fill="rgba(135,146,164,0.75)" font-family="Barlow, sans-serif">${safeEsc(z.label)}</text>
-        </g>`
-      ).join("");
-      const walls = sc.walls.map((w) =>
-        `<g>
-          <rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}" rx="2" fill="#171D2A" stroke="rgba(245,158,11,0.52)" stroke-width="2"/>
-          <text x="${w.x + w.w * 0.5}" y="${w.y + w.h * 0.5 + 4}" text-anchor="middle" font-size="10.5" fill="#8792A4" font-family="JetBrains Mono, monospace">${safeEsc(w.label || "Cover")}</text>
-        </g>`
-      ).join("");
+      const zones = (sc.siteZones || []).map((z) => {
+        const cx = z.x + z.w * 0.5;
+        const bLen = 10;
+        return `<g>
+          <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="4" fill="url(#entry-zone-grad)" stroke="rgba(56,189,248,0.28)" stroke-dasharray="5 4"/>
+          <path d="M${z.x} ${z.y + bLen} V${z.y} H${z.x + bLen} M${z.x + z.w - bLen} ${z.y} H${z.x + z.w} V${z.y + bLen} M${z.x} ${z.y + z.h - bLen} V${z.y + z.h} H${z.x + bLen} M${z.x + z.w - bLen} ${z.y + z.h} H${z.x + z.w} V${z.y + z.h - bLen}" fill="none" stroke="rgba(56,189,248,0.65)" stroke-width="1.5"/>
+          <text x="${cx}" y="${z.y + 18}" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="0.06em" fill="rgba(186,230,253,0.72)" font-family="Barlow, sans-serif">${safeEsc(String(z.label || "").toUpperCase())}</text>
+        </g>`;
+      }).join("");
+      const walls = sc.walls.map((w) => {
+        const bev = Math.min(6, Math.min(w.w, w.h) * 0.18);
+        return `<g filter="url(#entry-wall-shadow)">
+          <rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}" rx="2" fill="#171D2A" stroke="rgba(245,158,11,0.58)" stroke-width="1.8"/>
+          <rect x="${w.x + 1}" y="${w.y + 1}" width="${Math.max(2, w.w - 2)}" height="${Math.max(2, w.h - 2)}" rx="1.5" fill="url(#entry-wall-hatch)" opacity="0.55"/>
+          <rect x="${w.x + bev}" y="${w.y + bev}" width="${Math.max(2, w.w - bev * 2)}" height="${Math.max(2, w.h - bev * 2)}" rx="1" fill="#1E2636" stroke="rgba(245,158,11,0.22)" stroke-width="1"/>
+          <line x1="${w.x + 2}" y1="${w.y + 2}" x2="${w.x + w.w - 2}" y2="${w.y + 2}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+          <text x="${w.x + w.w * 0.5}" y="${w.y + w.h * 0.5 + 4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#A6B2C4" font-family="JetBrains Mono, monospace">${safeEsc(w.label || "Cover")}</text>
+        </g>`;
+      }).join("");
+
+      const spawnHint = sc.playerSpawn
+        ? `<g opacity="0.7">
+            <circle cx="${sc.playerSpawn.x}" cy="${sc.playerSpawn.y}" r="18" fill="none" stroke="rgba(52,211,153,0.45)" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <text x="${sc.playerSpawn.x}" y="${sc.playerSpawn.y + 30}" text-anchor="middle" font-size="9.5" fill="rgba(52,211,153,0.75)" font-family="JetBrains Mono, monospace">ENTRY</text>
+          </g>`
+        : "";
 
       svgEl.innerHTML = `
-        <rect x="0" y="0" width="800" height="520" fill="#0B0E14"/>
+        <defs>
+          <radialGradient id="entry-bg-glow" cx="50%" cy="42%" r="65%">
+            <stop offset="0%" stop-color="#131926"/>
+            <stop offset="100%" stop-color="#090C12"/>
+          </radialGradient>
+          <linearGradient id="entry-zone-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(56,189,248,0.10)"/>
+            <stop offset="100%" stop-color="rgba(56,189,248,0.02)"/>
+          </linearGradient>
+          <pattern id="entry-wall-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(245,158,11,0.18)" stroke-width="1.5"/>
+          </pattern>
+          <filter id="entry-wall-shadow" x="-12%" y="-12%" width="128%" height="128%">
+            <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.55"/>
+          </filter>
+        </defs>
+        <rect x="0" y="0" width="800" height="520" fill="url(#entry-bg-glow)"/>
         ${gridLines.join("")}
         ${zones}
+        ${spawnHint}
         ${walls}
         <g id="entry-replay-layer"></g>
         <g id="entry-enemy-layer"></g>
