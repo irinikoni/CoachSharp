@@ -13,6 +13,14 @@
     <img src="https://img.shields.io/badge/overlay-VAC--safe%20GSI-38bdf8?style=flat-square&labelColor=0b0e14" alt="Overlay" />
     <img src="https://img.shields.io/badge/license-MIT-94a3b8?style=flat-square&labelColor=0b0e14" alt="License" />
   </p>
+  <p>
+    <img src="https://img.shields.io/badge/game-CS2-f59e0b?style=flat-square&labelColor=0b0e14&logo=counterstrike&logoColor=white" alt="game: CS2" />
+    <img src="https://img.shields.io/badge/ranks-Premier%20and%20Faceit-f59e0b?style=flat-square&labelColor=0b0e14&logo=faceit&logoColor=white" alt="ranks: Premier and Faceit" />
+    <img src="https://img.shields.io/badge/data-SQLite-38bdf8?style=flat-square&labelColor=0b0e14&logo=sqlite&logoColor=white" alt="data: SQLite" />
+    <img src="https://img.shields.io/badge/spray%20patterns-12-38bdf8?style=flat-square&labelColor=0b0e14" alt="spray patterns: 12" />
+    <img src="https://img.shields.io/badge/game%20memory-never%20read-10b981?style=flat-square&labelColor=0b0e14" alt="game memory: never read" />
+    <img src="https://img.shields.io/badge/telemetry-none-10b981?style=flat-square&labelColor=0b0e14" alt="telemetry: none" />
+  </p>
 </div>
 
 <p align="center">
@@ -34,6 +42,9 @@
   <br /><br />
   <p><strong>Interactive Multi-Level Maps (Nuke / Vertigo Upper &amp; Lower Split + Analysis Dock)</strong></p>
   <img src="docs/screenshots/emu-maps.png" alt="CoachSharp Maps view showing Nuke Lower 1024x1024 radar, elevation pills, and Map Analysis sidebar" width="100%" />
+  <br /><br />
+  <p><strong>Tactics Overview</strong></p>
+  <img src="docs/screenshots/app-tactics.png" alt="CoachSharp Tactics overview with discipline, trades, clutches and halves" width="100%" />
 </details>
 
 ---
