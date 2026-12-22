@@ -1,0 +1,87 @@
++ dotnet publish src/CoachSharp.Linux -c Release -r linux-x64 -o /tmp/app
+  Determining projects to restore...
+  Restored /home/runner/work/CoachSharp/CoachSharp/src/CoachSharp.Linux/CoachSharp.Linux.csproj (in 2.43 sec).
+  Restored /home/runner/work/CoachSharp/CoachSharp/src/CoachSharp.Core/CoachSharp.Core.csproj (in 2.43 sec).
+  CoachSharp.Core -> /home/runner/work/CoachSharp/CoachSharp/src/CoachSharp.Core/bin/Release/net10.0/CoachSharp.Core.dll
+  CoachSharp.Linux -> /home/runner/work/CoachSharp/CoachSharp/src/CoachSharp.Linux/bin/Release/net10.0/linux-x64/CoachSharp.dll
+  Generating native code
+  CoachSharp.Linux -> /tmp/app/
++ ls -l /tmp/app
+total 73908
+-rwxr-xr-x 1 runner runner 21470184 Dec 22 09:22 CoachSharp
+-rw-r--r-- 1 runner runner   378408 Dec 22 09:21 CoachSharp.Core.pdb
+-rwxr-xr-x 1 runner runner 52369160 Dec 22 09:22 CoachSharp.dbg
+-rwxr--r-- 1 runner runner  1455640 Oct 12 19:12 libe_sqlite3.so
++ dotnet run --project ci/Seed -c Release
+seeded 14 matches
++ /tmp/app/CoachSharp --selftest
+COACH_SELFTEST_OK
++ xvfb-run -a -s '-screen 0 1240x820x24' bash ci/tour.sh
++ out=ci/out
++ app=/tmp/app/CoachSharp
++ timeout 60 /tmp/app/CoachSharp --smoke
+
+(CoachSharp:4670): dbind-WARNING **: 09:22:18.903: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+COACH_SMOKE_OK
++ echo 'smoke exit 0'
+smoke exit 0
++ pid=4744
++ sleep 10
++ /tmp/app/CoachSharp
+
+(CoachSharp:4744): dbind-WARNING **: 09:22:21.802: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
++ feed 3 '"phase":"freezetime"' '"health":100,"armor":100,"helmet":true,"money":2900,"equip_value":1200,"round_kills":0,"round_totaldmg":0'
++ curl -sS -m 5 http://127.0.0.1:30078/ -d '{"auth":{"token":"cisampletoken"},"provider":{"steamid":"76561198000000001"},"map":{"name":"de_mirage","phase":"live","round":3,"team_ct":{"consecutive_round_losses":1}},"round":{"phase":"freezetime"},"player":{"steamid":"76561198000000001","team":"CT","state":{"health":100,"armor":100,"helmet":true,"money":2900,"equip_value":1200,"round_kills":0,"round_totaldmg":0},"weapons":{"weapon_0":{"name":"weapon_usp_silencer","type":"Pistol","state":"active"}}}}'
+OK+ echo
+
++ sleep 1
++ feed 3 '"phase":"live"' '"health":100,"armor":100,"helmet":true,"money":2900,"equip_value":1200,"round_kills":1,"round_totaldmg":112'
++ curl -sS -m 5 http://127.0.0.1:30078/ -d '{"auth":{"token":"cisampletoken"},"provider":{"steamid":"76561198000000001"},"map":{"name":"de_mirage","phase":"live","round":3,"team_ct":{"consecutive_round_losses":1}},"round":{"phase":"live"},"player":{"steamid":"76561198000000001","team":"CT","state":{"health":100,"armor":100,"helmet":true,"money":2900,"equip_value":1200,"round_kills":1,"round_totaldmg":112},"weapons":{"weapon_0":{"name":"weapon_usp_silencer","type":"Pistol","state":"active"}}}}'
+OK+ echo
+
++ sleep 1
++ feed 3 '"phase":"live"' '"health":0,"armor":0,"helmet":false,"money":2900,"equip_value":0,"round_kills":1,"round_totaldmg":112'
++ curl -sS -m 5 http://127.0.0.1:30078/ -d '{"auth":{"token":"cisampletoken"},"provider":{"steamid":"76561198000000001"},"map":{"name":"de_mirage","phase":"live","round":3,"team_ct":{"consecutive_round_losses":1}},"round":{"phase":"live"},"player":{"steamid":"76561198000000001","team":"CT","state":{"health":0,"armor":0,"helmet":false,"money":2900,"equip_value":0,"round_kills":1,"round_totaldmg":112},"weapons":{"weapon_0":{"name":"weapon_usp_silencer","type":"Pistol","state":"active"}}}}'
+OK+ echo
+
++ sleep 1
++ feed 3 '"phase":"over","win_team":"T"' '"health":0,"armor":0,"helmet":false,"money":4600,"equip_value":0,"round_kills":1,"round_totaldmg":112'
++ curl -sS -m 5 http://127.0.0.1:30078/ -d '{"auth":{"token":"cisampletoken"},"provider":{"steamid":"76561198000000001"},"map":{"name":"de_mirage","phase":"live","round":3,"team_ct":{"consecutive_round_losses":1}},"round":{"phase":"over","win_team":"T"},"player":{"steamid":"76561198000000001","team":"CT","state":{"health":0,"armor":0,"helmet":false,"money":4600,"equip_value":0,"round_kills":1,"round_totaldmg":112},"weapons":{"weapon_0":{"name":"weapon_usp_silencer","type":"Pistol","state":"active"}}}}'
+OK+ echo
+
++ sleep 1
++ feed 4 '"phase":"freezetime"' '"health":100,"armor":0,"helmet":false,"money":4600,"equip_value":200,"round_kills":0,"round_totaldmg":0'
++ curl -sS -m 5 http://127.0.0.1:30078/ -d '{"auth":{"token":"cisampletoken"},"provider":{"steamid":"76561198000000001"},"map":{"name":"de_mirage","phase":"live","round":4,"team_ct":{"consecutive_round_losses":1}},"round":{"phase":"freezetime"},"player":{"steamid":"76561198000000001","team":"CT","state":{"health":100,"armor":0,"helmet":false,"money":4600,"equip_value":200,"round_kills":0,"round_totaldmg":0},"weapons":{"weapon_0":{"name":"weapon_usp_silencer","type":"Pistol","state":"active"}}}}'
+OK+ echo
+
++ sleep 1
++ shot 1-home
++ import -window root ci/out/1-home.png
++ click 235 17
++ xdotool mousemove 235 17 click 1
++ sleep 3
++ shot 2-mechanics
++ import -window root ci/out/2-mechanics.png
++ click 313 17
++ xdotool mousemove 313 17 click 1
++ sleep 3
++ shot 3-tactics
++ import -window root ci/out/3-tactics.png
++ click 376 17
++ xdotool mousemove 376 17 click 1
++ sleep 3
++ shot 4-maps
++ import -window root ci/out/4-maps.png
++ click 424 17
++ xdotool mousemove 424 17 click 1
++ sleep 3
++ shot 5-live
++ import -window root ci/out/5-live.png
++ kill -0 4744
++ echo 'app still running'
+app still running
++ kill 4744
