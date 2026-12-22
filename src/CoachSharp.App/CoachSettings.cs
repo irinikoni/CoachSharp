@@ -128,6 +128,20 @@ public sealed record CoachLiveDeathDto(
 [JsonSerializable(typeof(SuiteActionDto))]
 public sealed partial class CoachJsonContext : JsonSerializerContext;
 
+internal sealed record OverlayDisplaySnapshot(
+    int MonitorWidth,
+    int MonitorHeight,
+    double DpiScale,
+    int DpiPct,
+    bool Cs2Detected,
+    int ViewportWidth,
+    int ViewportHeight,
+    string AspectLabel,
+    string ResolvedZone,
+    double EffectiveScale,
+    bool ShiftedForSafety,
+    string? Cs2VideoRes);
+
 internal static class CoachPaths
 {
     private static readonly object SettingsLock = new();
