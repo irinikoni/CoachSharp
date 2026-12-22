@@ -42,6 +42,7 @@ namespace CoachSharp.Core.Config;
 [JsonSerializable(typeof(CoachHeatmapPoint))]
 [JsonSerializable(typeof(List<CoachHeatmapPoint>))]
 [JsonSerializable(typeof(DisciplineStats))]
+[JsonSerializable(typeof(AimReviewReport))]
 [JsonSerializable(typeof(CoachSessionFatiguePoint))]
 [JsonSerializable(typeof(List<CoachSessionFatiguePoint>))]
 [JsonSerializable(typeof(CoachDisciplineSummary))]

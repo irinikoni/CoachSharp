@@ -67,7 +67,7 @@
       return renderSprayModeSwitch(activeMode);
     }
     const modes = [
-      ["analysis", "Match Analysis"],
+      ["analysis", "Match analysis"],
       ["practice", "2D Practice"],
       ["strafe", "Counter-Strafe"],
       ["duel", "Peek Duel"],
@@ -120,8 +120,8 @@
     if (!evalRes) {
       return `<div class="rank-eval-card">
         <div class="rank-eval-summary">
-          <span class="spray-stat-k">Premier &amp; Faceit Benchmark</span>
-          <div class="meta-text" style="margin-top:4px;">Finish the fight to see which Premier Elo and Faceit tiers you beat, how fast, and why.</div>
+          <span class="spray-stat-k">Premier and Faceit ranks</span>
+          <div class="meta-text" style="margin-top:4px;">Win the duel to see which Premier and Faceit ranks you'd have beaten.</div>
         </div>
       </div>`;
     }
@@ -129,7 +129,7 @@
     const high = evalRes.highestBeaten;
     const summaryTitle = high
       ? `Beats up to ${safeEsc(high.premierLabel)} (${safeEsc(high.faceitLabel)})`
-      : "No tiers beaten this round";
+      : "No rank beaten this time";
     const summaryCls = high ? "is-win" : "is-loss";
 
     const rows = evalRes.tiers.map((t) => {
@@ -156,7 +156,7 @@
 
     return `<div class="rank-eval-card">
       <div class="rank-eval-summary ${summaryCls}">
-        <span class="spray-stat-k">Who You Beat / How Fast / When</span>
+        <span class="spray-stat-k">Who you beat</span>
         <strong class="rank-eval-headline">${summaryTitle}</strong>
       </div>
       <div class="rank-tier-list">${rows}</div>
@@ -513,10 +513,10 @@
             <span class="practice-stat-pill mono" id="duel-sight-pill">OCCLUDED</span>
           </div>
           <canvas class="spray-practice-canvas" id="duel-canvas"></canvas>
-          <svg class="practice-mini-radar" id="duel-mini-radar" viewBox="0 0 800 520" aria-label="Duel top-down mini-radar"></svg>
+          <svg class="practice-mini-radar" id="duel-mini-radar" viewBox="0 0 800 520" aria-label="Top-down view of the duel"></svg>
           <div class="spray-practice-overlay" id="duel-lock-overlay">
-            <strong>Click to Lock Mouse &amp; Duel</strong>
-            <span class="meta-text">Hold Left-Click to spray (pull down recoil) • W/A/S/D move • Shift walk • Ctrl crouch • ESC unlock • R next duel</span>
+            <strong>Click to start</strong>
+            <span class="meta-text">Hold left-click to spray and pull down • W/A/S/D move • Shift walk • Ctrl crouch • Esc to leave • R for next duel</span>
           </div>
         </div>
         <div class="practice-sidebar">

@@ -606,7 +606,7 @@ public sealed class CoreContractTests
         Assert.Equal(false, received.Won);
         Assert.True(received.Died);
         Assert.Contains(received.Issues, i => i.Contains("mid-reload"));
-        Assert.Contains(received.Issues, i => i.Contains("2 unused nades"));
+        Assert.Contains(received.Issues, i => i.Contains("2 unused grenades"));
         Assert.Contains(received.Issues, i => i.Contains("defuse kit"));
 
         Feed(coach, """

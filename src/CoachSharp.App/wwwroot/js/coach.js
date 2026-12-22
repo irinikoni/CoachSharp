@@ -1,13 +1,13 @@
 const COACH_METRIC_DOCS = {
   score: {
-    title: "Score (Local Rating)",
+    title: "Score (CoachSharp rating)",
     scale: "~1.00 avg · 1.20+ strong",
-    def: "Offline match rating built from demo events. Combines KAST, ADR, KPR, DPR, and round-swing impact (opening wins/losses, trade kills, clutch wins, and flash assists) so entry and clutch plays count more than low-impact exit kills.",
+    def: "CoachSharp's own rating, worked out from your demos. It uses KAST, ADR, kills and deaths per round, and how much you swung rounds (opening duels, trades, clutches, flash assists), so those count for more than late exit kills.",
     formula: "0.0073×KAST + 0.3591×KPR − 0.5329×DPR + 0.2372×SwingImpact + 0.0032×ADR + 0.1587",
     tips: [
-      "Avoid preventable man-up and dry-peek deaths. DPR carries the steepest weight.",
-      "Trade teammates and convert opening advantages to push KAST above 72%.",
-      "Opening picks, trade kills, and clutches lift SwingImpact far more than late exit frags.",
+      "Stay alive when you don't need to fight. Deaths cost the most rating.",
+      "Trade your teammates to get KAST above 72%.",
+      "Opening kills, trades and clutches count far more than exit kills.",
     ],
     getVal: (t) => t.rating,
     fmt: (v) => v.toFixed(2),
@@ -16,12 +16,12 @@ const COACH_METRIC_DOCS = {
     invert: false,
   },
   adr: {
-    title: "ADR (Average Damage per Round)",
+    title: "ADR (average damage per round)",
     scale: "75–85 solid · 95+ strong",
-    def: "Total enemy damage (guns, HE, molotov) divided by rounds played. Shows impact even when a teammate finishes the kill.",
+    def: "Damage to enemies from guns, HEs and molotovs, divided by rounds. It counts even when a teammate gets the kill.",
     tips: [
-      "Use HE/molotov on common defaults to bank chip damage before gunfights start.",
-      "Don't dry-peek into crossfires; trade with a teammate to avoid 0-damage rounds.",
+      "Throw HEs and molotovs at common spots for early damage.",
+      "Don't peek into two angles alone. Play with a teammate so you aren't left with 0 damage.",
     ],
     getVal: (t) => t.adr,
     fmt: (v) => v.toFixed(1),
@@ -32,10 +32,10 @@ const COACH_METRIC_DOCS = {
   kd: {
     title: "K/D Ratio",
     scale: "1.00 even · 1.20+ positive",
-    def: "Kills divided by deaths across selected matches. Useful alongside KAST and ADR so eco frags or baiting don't inflate perceived impact.",
+    def: "Kills divided by deaths in the matches shown. Read it with KAST and ADR, because eco kills and baiting can inflate it.",
     tips: [
-      "Disengage after getting 1 kill on CT side instead of re-peeking into a trade.",
-      "Hold off-angles with an escape path rather than wide-swinging every round.",
+      "On CT side, back off after your first kill.",
+      "Hold off angles with a way out instead of wide swinging.",
     ],
     getVal: (t) => t.deaths > 0 ? t.kills / t.deaths : t.kills,
     fmt: (v) => v.toFixed(2),
@@ -46,10 +46,10 @@ const COACH_METRIC_DOCS = {
   kast: {
     title: "KAST %",
     scale: "68–72% avg · 75%+ strong",
-    def: "Share of rounds where you got a Kill, Assist, Survived, or were Traded within 5 seconds. Good gauge of round-to-round impact.",
+    def: "Rounds where you got a kill or assist, survived, or were traded within 5 seconds.",
     tips: [
-      "Stay within trade range when taking map control.",
-      "Save or anchor cleanly in lost retakes to turn dead rounds into survivals.",
+      "Stay close enough to be traded when you take map control.",
+      "In a lost retake, save instead of dying.",
     ],
     getVal: (t) => t.kast_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
@@ -58,12 +58,12 @@ const COACH_METRIC_DOCS = {
     invert: false,
   },
   hs: {
-    title: "Headshot % (Kills)",
-    scale: "42–54% rifle · role-adjusted in Aim",
-    def: "Share of total kills finished with a headshot. Aim Pillar and Benchmarks automatically evaluate Rifle/Pistol HS% separately so AWP and shotgun center-mass kills never penalize you.",
+    title: "Headshot % (kills)",
+    scale: "42–54% with rifles is typical",
+    def: "Kills that ended with a headshot. Your Aim score and rank comparison only count rifles and pistols, so AWP and shotgun kills don't hurt you.",
     tips: [
-      "Hold doorway edges at standing head height (or crouch height on common crouch-peeks).",
-      "Fire crisp 2–3 bullet standing bursts before committing to a chest pull-down.",
+      "Keep your crosshair at head height on door edges.",
+      "Fire 2 or 3 bullets standing still before you spray.",
     ],
     getVal: (t) => t.hs_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
@@ -73,11 +73,11 @@ const COACH_METRIC_DOCS = {
   },
   strafe: {
     title: "Counter-Strafe %",
-    scale: "Target ≥ 78% stopped",
-    def: "Share of burst-entry (bullets 1–3) and moving transition shots on precision firearms fired below the 34% accurate speed threshold (34 u/s scoped AWP, 51 u/s scoped AUG/SG, ~73–81 u/s rifles/pistols). Excludes run-and-gun SMGs, shotguns, and stationary spray tails.",
+    scale: "Aim for 78% or more",
+    def: "How often you had stopped when you fired, for rifles, snipers and most pistols. It counts your first 3 bullets and any later ones fired while moving. A shot counts as stopped when the game added no movement or jump inaccuracy.",
     tips: [
-      "Tap the opposite strafe key before clicking bullet 1. Stationary crouch-spray tails no longer mask a moving entry shot.",
-      "When holding or peeking with a scoped AWP, come to a complete stop (<34 u/s) before firing.",
+      "Tap the opposite strafe key before your first bullet.",
+      "With a scoped AWP, stop completely before you shoot.",
     ],
     getVal: (t) => t.counter_strafe_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
@@ -86,12 +86,12 @@ const COACH_METRIC_DOCS = {
     invert: false,
   },
   ttd: {
-    title: "Time-to-Damage (TTD)",
-    scale: "Lower is better · Target ≤ 520ms",
-    def: "Milliseconds from when an enemy first enters line-of-sight (2-tick SpottedByMask within 55° FOV & 65m) until your first hit lands. Excludes blind shots and >850ms trigger-discipline holds behind unaware enemies.",
+    title: "Time to damage (TTD)",
+    scale: "Lower is better · aim for 520 ms or less",
+    def: "Time from first seeing an enemy to your first hit on them. Shots fired while flashed don't count, and neither do waits over 850 ms on an enemy who hadn't seen you.",
     tips: [
-      "Place your crosshair slightly wider off the corner on fast swings so you click instead of flicking.",
-      "Warm up micro-corrections on moving bots before queuing.",
+      "Hold a little wider off corners so you click instead of flick.",
+      "Warm up on moving bots before you queue.",
     ],
     getVal: (t) => t.ttd_ms,
     fmt: (v) => `${Math.round(v)}ms`,
@@ -100,12 +100,12 @@ const COACH_METRIC_DOCS = {
     invert: true,
   },
   preaim: {
-    title: "Pre-aim Error (°)",
-    scale: "Lower is better · < 6° strong",
-    def: "Crouch-aware 3D angular distance (degrees) between your opening bullet and the head of the specific visible enemy you engaged (≤32° duel cone; excludes unspotted targets behind walls and rear ambushes).",
+    title: "Pre-aim error (°)",
+    scale: "Lower is better · under 6° is strong",
+    def: "How far your crosshair was from the enemy's head when you could first see them. Enemies behind walls don't count.",
     tips: [
-      "Pre-aim angles tightly at head elevation as you slice the corner (Yprac prefire style).",
-      "Check the Hit Regions pitch hint. If it reads low or high, recalibrate crosshair height off teammate heads.",
+      "Keep your crosshair at head height as you clear each angle. Prefire maps help.",
+      "If Hit areas says you aim low or high, practice on teammates' head height.",
     ],
     getVal: (t) => t.crosshair_err_deg,
     fmt: (v) => `${v.toFixed(1)}°`,
@@ -114,77 +114,77 @@ const COACH_METRIC_DOCS = {
     invert: true,
   },
   aim: {
-    title: "Aim Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Evaluates first-contact target acquisition: role-adjusted headshot precision (Rifle/Pistol HS% blended with AWP/shotgun hit conversion), combat burst accuracy (bullets 1–3, excluding blind smoke/prop spam), pre-aim error, and TTD.",
+    title: "Aim score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "How well you start a fight: headshots, accuracy on bullets 1 to 3, pre-aim and time to damage. Spam through smoke isn't counted.",
     formula: "RoleHS%×0.78 + BurstAcc%×1.25 + clamp((14−PreAim°)×2.2, −16..21) + clamp((600−TTD)/18, −16..17)",
     tips: [
-      "Clean first-3-bullet burst accuracy lifts Aim directly without double-counting long sprays.",
-      "Tighter passive pre-aim lowers both Pre-Aim° and TTD at the same time.",
+      "Land your first 3 bullets. That raises Aim the most.",
+      "Better crosshair placement improves pre-aim and time to damage together.",
     ],
     getVal: (t) => t.accuracy_pct,
     fmt: (v) => `${v.toFixed(1)}% acc`,
     classify: (v) => v >= 24 ? "ok" : v < 15 ? "err" : "",
     color: "#10B981",
     invert: false,
-    matchLabel: "Recent Combat Accuracy",
+    matchLabel: "Recent accuracy",
   },
   movement: {
-    title: "Movement Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Curved around CS2 precision counter-strafe thresholds on entry bullets, with deductions for instant crouch-committing (>60% of opening rifle bullets) and dying with your knife out.",
+    title: "Movement score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "Mostly your counter-strafing. You lose points for crouching on your first bullets too often and for dying with your knife out.",
     formula: "curve(CounterStrafe%) − CrouchCommitPenalty − KnifeOutPenalty",
     tips: [
-      "Stop below 34% speed before bullet 1, and stay standing for bullets 1–3 so you can strafe back to cover.",
-      "Pull your rifle out before rounding any un-cleared corner.",
+      "Stop before your first bullet and stay standing for three, so you can strafe back to cover.",
+      "Have your gun out before you turn a corner you haven't cleared.",
     ],
     getVal: (t) => t.counter_strafe_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
     classify: (v) => v >= 78 ? "ok" : v < 65 ? "err" : "",
     color: "#6ec884",
     invert: false,
-    matchLabel: "Recent Counter-Strafe",
+    matchLabel: "Recent counter-strafing",
   },
   spray: {
-    title: "Spray Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Grades combat bullet 4+ spray accuracy (blind smoke spam excluded), burst-to-spray transition, and First-Hit Duel Conversion % (finishing kills after landing the first tag).",
+    title: "Spray score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "Accuracy from bullet 4 on, and how often you finish a fight after landing the first hit. Spam through smoke isn't counted.",
     formula: "clamp(SprayAcc%×2.85 + BurstAcc%×0.45 + FirstHitConvBonus, 0..100)",
     tips: [
-      "Check the Spray sub-tab to see exact pull-down error (°) per bullet against CS2's ideal recoil path.",
-      "If you tag first and still lose duels, start your vertical pull earlier on bullets 2–5.",
+      "The Spray tab shows where your pull-down differs from the ideal, bullet by bullet.",
+      "If you hit first and still lose, start pulling down sooner.",
     ],
     getVal: (t) => t.spray_acc_pct,
     fmt: (v) => `${v.toFixed(1)}%`,
     classify: (v) => v >= 25 ? "ok" : v < 15 ? "err" : "",
     color: "#F59E0B",
     invert: false,
-    matchLabel: "Recent Spray Acc",
+    matchLabel: "Recent spray accuracy",
   },
   utility: {
-    title: "Utility Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Normalized per 24 rounds so short blowouts and overtime games grade fairly. Rewards effective enemy blind time (ignoring <0.65s peripheral glints), HE/fire damage, smokes thrown, and flash assists; penalizes real team blinds and dying with a full belt.",
+    title: "Utility score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "Counted per 24 rounds, so short and long games compare fairly. Blinding enemies, grenade damage, smokes and flash assists add points. Blinding teammates and dying with grenades take them away.",
     formula: "32 + Blind24×1.55 + Dmg24×0.22 + Smokes24×0.85 + FlashAst24×3.8 + Eff − TeamBlind24×4.2 − Unused/D×7.5",
     tips: [
-      "Throw early default smokes and molotovs before taking 50/50 dry rifle fights.",
-      "Pop-flash behind teammates' shoulders to convert flashes into flash assists without team-blinding.",
+      "Throw your smokes and molotovs before you take even fights.",
+      "Pop flash over your teammate's shoulder. They get the kill and aren't blinded.",
     ],
     getVal: (t) => t.util_dmg || 0,
     fmt: (v) => `${Math.round(v)} dmg`,
     classify: (v) => v >= 70 ? "ok" : v < 25 ? "err" : "",
     color: "#F59E0B",
     invert: false,
-    matchLabel: "Recent Utility Damage",
+    matchLabel: "Recent utility damage",
   },
   opening: {
-    title: "Opening Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Grades live-round opening duels (post-round exit kills excluded) around a neutral 65 prior, rewarding high entry involvement and T-side space creation.",
+    title: "Opening score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "Your first fights of each round. 65 is average. Taking more of them and entering on T side raise it.",
     formula: "65 + (SmoothedWR% − 50)×1.35 + InvolvementBonus + TEntryBonus",
     tips: [
-      "On CT side, avoid dry-peeking into T defaults when you already hold site advantage.",
-      "On T side, pair your opening peek with a teammate flash or double-swing.",
+      "On CT side, don't go looking for a fight when your setup already favors you.",
+      "On T side, peek off a flash or with a teammate.",
     ],
     getVal: (t) => {
       const tot = (t.opening_wins || 0) + (t.opening_losses || 0);
@@ -194,16 +194,16 @@ const COACH_METRIC_DOCS = {
     classify: (v) => v >= 55 ? "ok" : v < 40 ? "err" : "",
     color: "#38BDF8",
     invert: false,
-    matchLabel: "Recent Opening Win%",
+    matchLabel: "Recent opening duels won",
   },
   teamplay: {
-    title: "Teamplay Pillar (0–100)",
-    scale: "80+ strength · <40 leak",
-    def: "Combines KAST with per-24-round trade kills and flash assists, minus untraded tradeable deaths (1vX last-alive clutch deaths are excluded so anchors/clutchers aren't unfairly penalized).",
+    title: "Teamplay score (0–100)",
+    scale: "80+ is strong · under 40 needs work",
+    def: "KAST, trade kills and flash assists, minus deaths nobody could trade. Dying as the last player alive doesn't count against you.",
     formula: "KAST%×0.98 + TradeKills24×3.0 + FlashAst24×1.8 − max(0, UntradedTradeable% − 58)×0.55",
     tips: [
-      "Stay within 8–12m refrag spacing when taking contested map control.",
-      "Call your swing 1 second before peeking so your teammate is ready to trade immediately.",
+      "Stay 8 to 12 m from a teammate in contested areas.",
+      "Say you're swinging a second before you do.",
     ],
     getVal: (t) => t.kast_pct,
     fmt: (v) => `${v.toFixed(0)}% KAST`,
@@ -240,21 +240,21 @@ function renderCoachMetricDetail() {
   const tr = r.trends || [];
   let rightHtml = "";
   if (doc.noTrendNote) {
-    rightHtml = `<div class="cmd-tips-label">Period Breakdown</div><div class="cmd-note">${esc(doc.noTrendNote(r))}</div>`;
+    rightHtml = `<div class="cmd-tips-label">Over time</div><div class="cmd-note">${esc(doc.noTrendNote(r))}</div>`;
   } else if (doc.getVal) {
     const recent = tr.slice(-10).reverse();
     const chips = recent.map((t) => {
       const v = doc.getVal(t);
       const cls = v != null && Number.isFinite(v) && doc.classify ? doc.classify(v) : "";
       const vTxt = v != null && Number.isFinite(v) ? doc.fmt(v) : "—";
-      return `<div class="cmd-match-chip ${cls}" data-open-match="${esc(t.match_id)}" title="${esc(`${t.map} · ${fmtShortMatchDate(t.played_at_utc)} · ${t.won ? "W" : "L"} (${t.kills}/${t.deaths}/${t.assists}) — Click to inspect`)}">
+      return `<div class="cmd-match-chip ${cls}" data-open-match="${esc(t.match_id)}" title="${esc(`${t.map} · ${fmtShortMatchDate(t.played_at_utc)} · ${t.won ? "W" : "L"} (${t.kills}/${t.deaths}/${t.assists}). Click to open`)}">
         <div class="cmd-match-top"><span>${esc(t.map)}</span><span class="${t.won ? "coach-won" : "coach-lost"}">${t.won ? "W" : "L"}</span></div>
         <div class="cmd-match-val">${esc(vTxt)}</div>
       </div>`;
     }).join("");
     const sp = buildSparklinePlot(tr, doc.getVal, doc.fmt, doc.color || "#F59E0B", Boolean(doc.invert), doc.matchLabel || doc.title);
     rightHtml = `<div class="cmd-matches-head">
-        <span class="cmd-tips-label">${esc(doc.matchLabel || "Recent Matches")}</span>
+        <span class="cmd-tips-label">${esc(doc.matchLabel || "Recent matches")}</span>
         <span class="meta-text">Last ${recent.length}</span>
       </div>
       ${sp.html}
@@ -274,7 +274,7 @@ function renderCoachMetricDetail() {
       <div>
         <div class="cmd-def">${esc(doc.def)}</div>
         ${doc.formula ? `<div class="cmd-formula">${esc(doc.formula)}</div>` : ""}
-        <div class="cmd-tips-label">How to Improve</div>
+        <div class="cmd-tips-label">How to improve</div>
         <ul class="cmd-tips">${doc.tips.map((tip) => `<li>${esc(tip)}</li>`).join("")}</ul>
       </div>
       <div>${rightHtml}</div>
@@ -367,7 +367,7 @@ async function refreshCoach() {
     renderCoach(data);
     if (typeof recordBaselineMatches === "function") recordBaselineMatches(data);
   } catch (e) {
-    toast(`Coach error: ${e.message}`, 4500, "err");
+    toast(`Couldn't load your stats: ${e.message}`, 4500, "err");
   }
 }
 
@@ -389,7 +389,7 @@ function renderCoach(data) {
   if (!r || r.match_count === 0) {
     $("coach-empty").classList.remove("hidden");
     $("coach-body").classList.add("hidden");
-    $("coach-meta").textContent = (data.from || data.to) ? "No matches in this date range" : "No parsed matches";
+    $("coach-meta").textContent = (data.from || data.to) ? "No matches in this date range" : "No scanned matches";
     return;
   }
 
@@ -413,7 +413,7 @@ function renderCoach(data) {
     ["preaim", "Pre-aim", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—"],
   ];
   $("coach-kpis").innerHTML = kpis.map(([key, lbl, val]) =>
-    `<div class="coach-kpi${state.coachActiveMetric === key ? " is-open" : ""}" data-metric="${esc(key)}" title="Click for definition, tips & recent matches"><span class="coach-kpi-label">${esc(lbl)}</span><span class="coach-kpi-val">${esc(val)}</span></div>`).join("");
+    `<div class="coach-kpi${state.coachActiveMetric === key ? " is-open" : ""}" data-metric="${esc(key)}" title="Click for what this means and how to improve"><span class="coach-kpi-label">${esc(lbl)}</span><span class="coach-kpi-val">${esc(val)}</span></div>`).join("");
 
   $("coach-cards").innerHTML = (r.cards || []).map((c) => {
     const sevCls = c.score >= 80 ? "sev-ok" : c.score < 40 ? "sev-err" : "sev-mid";
@@ -421,7 +421,7 @@ function renderCoach(data) {
     const deltaHtml = c.delta == null || c.delta === 0 ? "" :
       `<span class="coach-delta ${c.delta > 0 ? "pos" : "neg"}">${c.delta > 0 ? "+" : ""}${c.delta}</span>`;
     const pIco = typeof csPillarIcon === "function" ? csPillarIcon(c.id) : "";
-    return `<div class="coach-card ${sevCls}${openCls}" data-metric="${esc(c.id)}" title="Click for score formula, tips & recent matches">
+    return `<div class="coach-card ${sevCls}${openCls}" data-metric="${esc(c.id)}" title="Click for how this is scored and how to improve">
       <div class="coach-card-top"><span class="coach-card-title">${pIco}<span>${esc(c.label)}</span></span><span class="coach-card-score">${c.score}${deltaHtml}</span></div>
       <div class="coach-card-pri">${esc(c.primary)}</div>
       <div class="coach-card-sub" title="${esc(c.detail)}">${esc(c.detail)}</div>
@@ -493,11 +493,11 @@ function renderCoach(data) {
     ["ADR", r.adr.toFixed(1), (t) => t.adr, (v) => v.toFixed(1), "#e0922f", false],
     ["Counter-Strafe %", `${r.counter_strafe_pct.toFixed(0)}%`, (t) => t.counter_strafe_pct, (v) => `${v.toFixed(0)}%`, "#6ec884", false],
     ["HS %", `${r.hs_pct.toFixed(0)}%`, (t) => t.hs_pct, (v) => `${v.toFixed(0)}%`, "#6aa9e8", false],
-    ["Pre-aim Error (°)", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—", (t) => t.crosshair_err_deg, (v) => `${v.toFixed(1)}°`, "#f09595", true],
+    ["Pre-aim error (°)", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—", (t) => t.crosshair_err_deg, (v) => `${v.toFixed(1)}°`, "#f09595", true],
   ];
   if (expanded) {
     sparks.push(
-      ["Score (Rating)", r.local_score.toFixed(2), (t) => t.rating, (v) => v.toFixed(2), "#F59E0B", false],
+      ["Score", r.local_score.toFixed(2), (t) => t.rating, (v) => v.toFixed(2), "#F59E0B", false],
       ["Time-to-Damage", r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—", (t) => t.ttd_ms, (v) => `${Math.round(v)}ms`, "#c084fc", true],
     );
   }
@@ -515,7 +515,7 @@ function renderCoach(data) {
 
   $("coach-breakdowns").innerHTML = `
     <div>
-      <div class="spark-top"><span class="spark-label">Hit Regions (Burst ${r.burst_acc_pct.toFixed(0)}% · Spray ${r.spray_acc_pct.toFixed(0)}%)</span><span class="spark-val">${esc(pitchHint.replace(/^ · /, ""))}</span></div>
+      <div class="spark-top"><span class="spark-label">Hit areas (burst ${r.burst_acc_pct.toFixed(0)}% · Spray ${r.spray_acc_pct.toFixed(0)}%)</span><span class="spark-val">${esc(pitchHint.replace(/^ · /, ""))}</span></div>
       <div class="coach-hit-bar">
         <span class="hit-head" style="width:${r.hit_head_pct}%" title="Head ${r.hit_head_pct}%"></span>
         <span class="hit-chest" style="width:${r.hit_chest_pct}%" title="Chest ${r.hit_chest_pct}%"></span>

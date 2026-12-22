@@ -914,13 +914,13 @@
     const moveSpeedPct = inp.moveSpeedPct != null && Number.isFinite(Number(inp.moveSpeedPct)) ? Number(inp.moveSpeedPct) : null;
 
     if (!won || ttkMs === null) {
-      let failureWhen = "Failed to eliminate target inside tier window";
+      let failureWhen = "Too slow for every rank";
       if (playerHp !== null && playerHp <= 0) {
         failureWhen = moveSpeedPct !== null && moveSpeedPct > 34
-          ? `Lost duel (0 HP left, moving shot at ${Math.round(moveSpeedPct)}% speed)`
-          : "Lost duel (0 HP left)";
+          ? `You lost the duel (0 HP left). You shot while moving at ${Math.round(moveSpeedPct)}% speed`
+          : "You lost the duel (0 HP left)";
       } else if (moveSpeedPct !== null && moveSpeedPct > 34) {
-        failureWhen = `Moving shot (${Math.round(moveSpeedPct)}% speed) missed fatal timing`;
+        failureWhen = `You shot while moving (${Math.round(moveSpeedPct)}% speed) and were too slow`;
       }
 
       return {
@@ -960,8 +960,8 @@
         losesTo.push(t.id);
       }
       const when = beaten
-        ? `Beat via ${rxPrefix}${shotLabel} (${Math.abs(deltaMs)}ms faster)`
-        : `Out-timed by ${t.premierLabel} (${deltaMs}ms slower TTK)`;
+        ? `Won with ${rxPrefix}${shotLabel} (${Math.abs(deltaMs)}ms faster)`
+        : `Out-timed by ${t.premierLabel} (${deltaMs}ms slower)`;
 
       return {
         id: t.id,

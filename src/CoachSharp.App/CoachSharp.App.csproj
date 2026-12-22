@@ -7,13 +7,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>CoachSharp.App</RootNamespace>
     <AssemblyName>CoachSharp</AssemblyName>
-    <AssemblyTitle>CoachSharp — Companion &amp; Round-End Overlay</AssemblyTitle>
+    <AssemblyTitle>CoachSharp</AssemblyTitle>
     <ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>1.0.0</Version>
     <FileVersion>1.0.0.0</FileVersion>
     <Product>CoachSharp</Product>
-    <Description>Standalone Offline CoachSharping Companion &amp; GSI Round-End Overlay</Description>
+    <Description>Offline CS2 coaching with an in-game overlay</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <OptimizationPreference>Size</OptimizationPreference>
     <StripSymbols>true</StripSymbols>

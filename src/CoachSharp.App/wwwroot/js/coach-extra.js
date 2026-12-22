@@ -4,12 +4,12 @@
 const COACH_BENCHMARKS = [
   { key: "adr", label: "ADR", unit: "", higherBetter: true, tiers: [62, 74, 84, 96], get: (r) => r.adr },
   { key: "kast", label: "KAST %", unit: "%", higherBetter: true, tiers: [62, 68, 73, 78], get: (r) => r.kast_pct },
-  { key: "hs", label: "Rifle / Pistol HS %", unit: "%", higherBetter: true, tiers: [36, 44, 51, 58], get: (r) => r.rifle_hs_pct ?? r.hs_pct },
+  { key: "hs", label: "Rifle and pistol HS %", unit: "%", higherBetter: true, tiers: [36, 44, 51, 58], get: (r) => r.rifle_hs_pct ?? r.hs_pct },
   { key: "strafe", label: "Counter-Strafe %", unit: "%", higherBetter: true, tiers: [62, 72, 80, 88], get: (r) => r.counter_strafe_pct },
-  { key: "spray", label: "Spray Acc %", unit: "%", higherBetter: true, tiers: [16, 22, 28, 34], get: (r) => r.spray_acc_pct },
+  { key: "spray", label: "Spray accuracy %", unit: "%", higherBetter: true, tiers: [16, 22, 28, 34], get: (r) => r.spray_acc_pct },
   { key: "ttd", label: "Time-to-Damage", unit: "ms", higherBetter: false, tiers: [620, 530, 460, 390], get: (r) => r.avg_ttd_ms },
-  { key: "preaim", label: "Pre-aim Error", unit: "°", higherBetter: false, tiers: [12.5, 9.5, 7.0, 5.0], get: (r) => r.avg_crosshair_err_deg },
-  { key: "util", label: "Utility Dmg / 24 Rds", unit: "", higherBetter: true, tiers: [30, 52, 76, 105], get: (r) => r.rounds_played > 0 ? ((r.utility ? (r.utility.he_damage + r.utility.fire_damage) : (r.util_dmg_per_match * r.match_count)) * 24) / r.rounds_played : r.util_dmg_per_match },
+  { key: "preaim", label: "Pre-aim error", unit: "°", higherBetter: false, tiers: [12.5, 9.5, 7.0, 5.0], get: (r) => r.avg_crosshair_err_deg },
+  { key: "util", label: "Utility damage / 24 rounds", unit: "", higherBetter: true, tiers: [30, 52, 76, 105], get: (r) => r.rounds_played > 0 ? ((r.utility ? (r.utility.he_damage + r.utility.fire_damage) : (r.util_dmg_per_match * r.match_count)) * 24) / r.rounds_played : r.util_dmg_per_match },
 ];
 const BENCH_LABELS = ["Silver / Nova", "MG / DMG", "LE / FACEIT 6", "FACEIT 10+"];
 
@@ -30,7 +30,7 @@ function renderCoachSidesAndEcon(r, wrap) {
   const ecoDelta = r.eco_adjusted_rating != null ? (r.eco_adjusted_rating - r.local_score) : null;
 
   const sideRow = (s) => {
-    if (!s) return `<tr><td colspan="8" class="meta-text">Rescan demos to populate CT/T side splits.</td></tr>`;
+    if (!s) return `<tr><td colspan="8" class="meta-text">Scan your demos again to see CT and T sides.</td></tr>`;
     const cls = s.side === "CT" ? "side-ct" : "side-t";
     return `<tr>
       <td><span class="side-tag ${cls}">${esc(s.side)}</span></td>
@@ -56,22 +56,22 @@ function renderCoachSidesAndEcon(r, wrap) {
   const hasData = Boolean(ct || t || econ.some((e) => e.kills || e.deaths || e.damage));
   const antiEcoRow = econ.find((e) => String(e.band || "").startsWith("Anti-Eco"));
   const pistolRow = econ.find((e) => String(e.band || "").startsWith("Pistol"));
-  const gunRow = econ.find((e) => String(e.band || "").startsWith("Gun vs Gun"));
+  const gunRow = econ.find((e) => String(e.band || "").startsWith("Even buys"));
   let sideTip = "";
   if (antiEcoRow && antiEcoRow.deaths >= 4 && antiEcoRow.kd < 1.6) {
-    sideTip = `Anti-Eco K/D is only ${antiEcoRow.kd.toFixed(2)} (${antiEcoRow.deaths} rifle deaths vs eco gear). Hold long sightlines against sub-$2000 buys instead of swinging tight pistol corners.`;
+    sideTip = `Your K/D against eco buys is only ${antiEcoRow.kd.toFixed(2)} (${antiEcoRow.deaths} deaths with a rifle). Hold long angles and don't swing into pistols up close.`;
   } else if (pistolRow && (pistolRow.kills + pistolRow.deaths) >= 6 && pistolRow.kd < 0.8) {
-    sideTip = `Pistol round K/D is ${pistolRow.kd.toFixed(2)} (${pistolRow.kills}K/${pistolRow.deaths}D). Slow your tap cadence on R1/R13 so recoil resets between head-level shots.`;
+    sideTip = `Your pistol-round K/D is ${pistolRow.kd.toFixed(2)} (${pistolRow.kills}K/${pistolRow.deaths}D). Tap slower in rounds 1 and 13 so each shot is accurate.`;
   } else if (ct && t && ct.rounds >= 10 && t.rounds >= 10) {
     const gap = ct.adr - t.adr;
-    if (gap <= -12) sideTip = `CT side trails T by ${Math.abs(gap).toFixed(1)} ADR. Anchor from safer fall-back angles and spend utility earlier to delay executes.`;
-    else if (gap >= 12) sideTip = `T side trails CT by ${gap.toFixed(1)} ADR. Pair entry peeks with teammate flashes instead of dry-swinging anchors.`;
-    else sideTip = `CT and T sides are balanced (${Math.abs(gap).toFixed(1)} ADR gap)${gunRow && gunRow.deaths > 0 ? ` · Even-buy Gun vs Gun K/D: ${gunRow.kd.toFixed(2)}` : ""}.`;
+    if (gap <= -12) sideTip = `Your CT side is ${Math.abs(gap).toFixed(1)} ADR behind your T side. Hold angles you can fall back from and throw utility early to delay them.`;
+    else if (gap >= 12) sideTip = `Your T side is ${gap.toFixed(1)} ADR behind your CT side. Peek off a teammate's flash instead of swinging dry.`;
+    else sideTip = `Your CT and T sides are close (${Math.abs(gap).toFixed(1)} ADR apart)${gunRow && gunRow.deaths > 0 ? ` · K/D with equal buys: ${gunRow.kd.toFixed(2)}` : ""}.`;
   }
   wrap.innerHTML = `
     <div class="coach-extra-grid">
       <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">CT vs T Split</span></div>
+        <div class="ce-head"><span class="section-title">CT vs T</span></div>
         <table class="hl-table">
           <thead><tr><th>Side</th><th class="num">Rds</th><th class="num">Win%</th><th class="num">K/D</th><th class="num">Ratio</th><th class="num">ADR</th><th class="num">KAST</th><th class="num">Open%</th></tr></thead>
           <tbody>${sideRow(ct)}${sideRow(t)}</tbody>
@@ -79,17 +79,17 @@ function renderCoachSidesAndEcon(r, wrap) {
       </div>
       <div class="ce-pane">
         <div class="ce-head">
-          <span class="section-title">Economy Duels</span>
+          <span class="section-title">Fights by buy</span>
           ${r.eco_adjusted_rating != null ? `<span class="meta-text mono">Eco-adj: <strong class="ce-hi">${r.eco_adjusted_rating.toFixed(2)}</strong> (${ecoDelta >= 0 ? "+" : ""}${ecoDelta.toFixed(2)})</span>` : ""}
         </div>
         <table class="hl-table">
-          <thead><tr><th>Duel Context</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Damage</th></tr></thead>
+          <thead><tr><th>Fight type</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Damage</th></tr></thead>
           <tbody>${econRows || `<tr><td colspan="5" class="meta-text">No economy data yet.</td></tr>`}</tbody>
         </table>
-        ${!hasData ? `<div class="meta-text mt8">Rescan demos in <strong>Demos</strong> to fill side and economy breakdowns for older cached matches.</div>` : ""}
+        ${!hasData ? `<div class="meta-text mt8">Scan again in <strong>Demos</strong> to add side and economy stats to older matches.</div>` : ""}
       </div>
     </div>
-    ${sideTip ? `<div class="ce-action-note"><strong>Action:</strong> ${esc(sideTip)}</div>` : ""}`;
+    ${sideTip ? `<div class="ce-action-note"><strong>Try this:</strong> ${esc(sideTip)}</div>` : ""}`;
 }
 
 function renderCoachTradesAndClutch(r, wrap) {
@@ -98,10 +98,10 @@ function renderCoachTradesAndClutch(r, wrap) {
   const tiers = r.clutch_tiers || [];
 
   const tradeStats = [
-    ["Trade Kills (You → Mate)", td.trade_kills ?? 0, td.avg_trade_ms != null ? `${Math.round(td.avg_trade_ms)}ms avg refrag` : "—"],
-    ["Tradeable Deaths Traded", `${td.deaths_traded ?? 0} / ${td.total_deaths ?? 0}`, `${(td.death_traded_pct ?? 0).toFixed(0)}% traded (excl. 1vX)`],
-    ["Avg Mate Distance on Death", pos.avg_mate_dist_m != null ? `${pos.avg_mate_dist_m.toFixed(1)}m` : "—", "8–12m = ideal refrag spacing"],
-    ["Crossfire Deaths (2+ enemies)", `${pos.crossfire_deaths ?? 0}`, `${(pos.crossfire_pct ?? 0).toFixed(0)}% of deaths`],
+    ["Trade kills", td.trade_kills ?? 0, td.avg_trade_ms != null ? `${Math.round(td.avg_trade_ms)}ms to trade on average` : "—"],
+    ["Your deaths traded", `${td.deaths_traded ?? 0} / ${td.total_deaths ?? 0}`, `${(td.death_traded_pct ?? 0).toFixed(0)}% traded (not counting clutches)`],
+    ["Nearest teammate when you die", pos.avg_mate_dist_m != null ? `${pos.avg_mate_dist_m.toFixed(1)}m` : "—", "Aim for 8 to 12 m"],
+    ["Died to 2 or more enemies", `${pos.crossfire_deaths ?? 0}`, `${(pos.crossfire_pct ?? 0).toFixed(0)}% of deaths`],
   ];
 
   const clutchRows = tiers.map((c) => `<tr>
@@ -113,30 +113,30 @@ function renderCoachTradesAndClutch(r, wrap) {
   </tr>`).join("");
   const mateDist = pos.avg_mate_dist_m;
   const tradeTip = mateDist != null && mateDist > 13
-    ? `Average nearest teammate on tradeable deaths is ${mateDist.toFixed(1)}m away. Tighten entry/hold spacing to 8–12m so teammates can refrag.`
+    ? `Your nearest teammate is ${mateDist.toFixed(1)} m away when you die. Stay 8 to 12 m apart so they can trade you.`
     : (pos.crossfire_pct ?? 0) >= 28
-      ? `${(pos.crossfire_pct ?? 0).toFixed(0)}% of deaths are 2+ enemy crossfires. Slice angles thinner or smoke off one lane before swinging.`
+      ? `${(pos.crossfire_pct ?? 0).toFixed(0)}% of your deaths are to two or more enemies. Clear one angle at a time, or smoke one off before you swing.`
       : (td.death_traded_pct ?? 0) < 24 && (td.total_deaths ?? 0) >= 10
-        ? `Only ${(td.death_traded_pct ?? 0).toFixed(0)}% of your tradeable deaths are refragged. Call your contact 1s before swinging.`
-        : "Solid trade spacing. Keep swinging together on entries and retakes.";
+        ? `Only ${(td.death_traded_pct ?? 0).toFixed(0)}% of your deaths get traded. Call it a second before you swing.`
+        : "Your spacing is good. Keep swinging together.";
 
   wrap.innerHTML = `
     <div class="coach-extra-grid">
       <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">Trades &amp; Positioning</span></div>
+        <div class="ce-head"><span class="section-title">Trades and positioning</span></div>
         <div class="ce-kv-grid">
           ${tradeStats.map(([lbl, val, sub]) => `<div class="ce-kv"><span class="ce-k">${esc(lbl)}</span><span class="ce-v mono">${esc(val)}</span><span class="meta-text">${esc(sub)}</span></div>`).join("")}
         </div>
       </div>
       <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">Clutch Breakdown</span><span class="meta-text mono">Overall ${r.clutch_wr.toFixed(0)}% WR</span></div>
+        <div class="ce-head"><span class="section-title">Clutches</span><span class="meta-text mono">Overall ${r.clutch_wr.toFixed(0)}% won</span></div>
         <table class="hl-table">
           <thead><tr><th>Situation</th><th class="num">Attempts</th><th class="num">Wins</th><th class="num">Saved</th><th class="num">Win%</th></tr></thead>
-          <tbody>${clutchRows || `<tr><td colspan="5" class="meta-text">No clutches tracked yet.</td></tr>`}</tbody>
+          <tbody>${clutchRows || `<tr><td colspan="5" class="meta-text">No clutches yet.</td></tr>`}</tbody>
         </table>
       </div>
     </div>
-    <div class="ce-action-note"><strong>Action:</strong> ${esc(tradeTip)}</div>`;
+    <div class="ce-action-note"><strong>Try this:</strong> ${esc(tradeTip)}</div>`;
 }
 
 function renderCoachDiscipline(r, wrap) {
@@ -145,14 +145,14 @@ function renderCoachDiscipline(r, wrap) {
   const sCls = score >= 80 ? "st-ok" : score < 50 ? "st-err" : "st-miss";
   const convTxt = d.first_hit_conv_pct != null ? `${d.first_hit_conv_pct.toFixed(0)}% finish` : `${d.b1_hit_lost ?? 0} lost`;
   const cards = [
-    ["Greedy Re-peeks", d.greedy_repeeks ?? 0, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100 kills`],
-    ["2v1 / Forced Swings", d.swung_after_kill ?? 0, "Multi-enemy / retake / flank"],
-    ["Bad Reload Deaths", d.bad_reload_deaths ?? 0, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths (≥10 left)`],
-    ["Caught w/ Util / Knife", `${d.caught_util_deaths ?? 0} / ${d.caught_knife_deaths ?? 0}`, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths · ${d.caught_c4_deaths ?? 0} C4`],
-    ["Early Crouch %", `${(d.early_crouch_pct ?? 0).toFixed(0)}%`, "Bullets 1–2 crouched (rifles)"],
-    ["First-Hit Conversion", convTxt, `${d.b1_hit_lost ?? 0} lost after tagging first`],
-    ["Man-Up Throw Deaths", d.man_up_deaths ?? 0, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths (advantage)`],
-    ["Post-Plant T / Saves", `${d.post_plant_t_deaths ?? 0} / ${d.saves ?? 0}`, "T post-plant / outnumbered saves"],
+    ["Greedy re-peeks", d.greedy_repeeks ?? 0, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100 kills`],
+    ["Forced swings", d.swung_after_kill ?? 0, "Retakes, flanks and 2+ enemies"],
+    ["Died reloading", d.bad_reload_deaths ?? 0, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths (10+ bullets left)`],
+    ["Caught without a gun", `${d.caught_util_deaths ?? 0} / ${d.caught_knife_deaths ?? 0}`, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths · ${d.caught_c4_deaths ?? 0} C4`],
+    ["Early crouch", `${(d.early_crouch_pct ?? 0).toFixed(0)}%`, "Rifle bullets 1 and 2 fired crouched"],
+    ["Finishing after first hit", convTxt, `${d.b1_hit_lost ?? 0} lost after you hit first`],
+    ["Died while a player up", d.man_up_deaths ?? 0, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths`],
+    ["After the plant and saves", `${d.post_plant_t_deaths ?? 0} / ${d.saves ?? 0}`, "T deaths after the plant, and saves"],
     ["Self-Flashes", d.self_flashes ?? 0, `${d.self_blind_deaths ?? 0} died self-blinded`],
   ];
 
@@ -167,23 +167,23 @@ function renderCoachDiscipline(r, wrap) {
   const h1Adr = d.h1_adr ?? 0, h2Adr = d.h2_adr ?? 0;
   const hDelta = h2Adr - h1Adr;
   const sideAdjTxt = d.side_adj_h2_delta != null
-    ? ` · Side-adj: ${d.side_adj_h2_delta >= 0 ? "+" : ""}${d.side_adj_h2_delta.toFixed(1)}`
+    ? ` · Adjusted for side: ${d.side_adj_h2_delta >= 0 ? "+" : ""}${d.side_adj_h2_delta.toFixed(1)}`
     : "";
 
   const leaks = [
-    ["bad reload", (d.bad_reload_pct_of_deaths ?? 0) * 1.8, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Only reload behind hard cover or under 10 bullets."],
-    ["caught out", (d.caught_pct_of_deaths ?? 0) * 1.4, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Clear danger angles before pulling out nades, knife, or C4."],
-    ["greedy re-peek", (d.greedy_repeeks_per_100k ?? 0) * 1.2, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100K`, "Reposition right after kill 1 instead of re-peeking the same angle."],
-    ["failed first-hit conversion", d.first_hit_conv_pct != null && d.first_hit_conv_pct < 65 ? (65 - d.first_hit_conv_pct) * 0.9 : 0, `${(d.first_hit_conv_pct ?? 0).toFixed(0)}% finish`, "Pull down earlier on bullets 2–5 when you land the opening tag."],
-    ["man-up throw", Math.max(0, (d.man_up_pct_of_deaths ?? 0) - 25) * 0.9, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Pair up in crossfires when up 5v4/4v3; make enemies swing into two guns."],
+    ["bad reload", (d.bad_reload_pct_of_deaths ?? 0) * 1.8, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Reload behind cover, or only when under 10 bullets."],
+    ["caught out", (d.caught_pct_of_deaths ?? 0) * 1.4, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Check the angles before you pull out a grenade, knife or bomb."],
+    ["greedy re-peek", (d.greedy_repeeks_per_100k ?? 0) * 1.2, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100K`, "Move after your first kill. Don't peek the same angle again."],
+    ["losing after your first hit", d.first_hit_conv_pct != null && d.first_hit_conv_pct < 65 ? (65 - d.first_hit_conv_pct) * 0.9 : 0, `${(d.first_hit_conv_pct ?? 0).toFixed(0)}% finish`, "After your first hit, pull down sooner."],
+    ["dying while a player up", Math.max(0, (d.man_up_pct_of_deaths ?? 0) - 25) * 0.9, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "When you're a player up, hold crossfires and make them peek two guns."],
   ].sort((a, b) => b[1] - a[1]);
-  const topLeak = leaks[0] && leaks[0][1] > 2 ? `Biggest leak: ${leaks[0][0]} (${leaks[0][2]}). ${leaks[0][3]}` : "Clean discipline so far. Keep resetting angles after picks.";
+  const topLeak = leaks[0] && leaks[0][1] > 2 ? `Biggest problem: ${leaks[0][0]} (${leaks[0][2]}). ${leaks[0][3]}` : "Looking good. Keep moving after your kills.";
 
   wrap.innerHTML = `
     <div class="coach-extra-grid">
       <div class="ce-pane">
         <div class="ce-head">
-          <span class="section-title">Fight &amp; Round Discipline</span>
+          <span class="section-title">Discipline</span>
           <span class="meta-text mono">Score: <strong class="${sCls}">${score}/100</strong></span>
         </div>
         <div class="ce-util-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
@@ -192,7 +192,7 @@ function renderCoachDiscipline(r, wrap) {
       </div>
       <div class="ce-pane">
         <div class="ce-head">
-          <span class="section-title">Halves &amp; Session Fatigue</span>
+          <span class="section-title">Halves and long sessions</span>
           <span class="meta-text mono">H1→H2 ADR: ${hDelta >= 0 ? "+" : ""}${hDelta.toFixed(1)}${sideAdjTxt}</span>
         </div>
         <div class="ce-kv-grid" style="margin-bottom:10px;">
@@ -200,12 +200,12 @@ function renderCoachDiscipline(r, wrap) {
           <div class="ce-kv"><span class="ce-k">Half 2 (R13–24)</span><span class="ce-v mono">${h2Adr.toFixed(1)} ADR</span><span class="meta-text">${(d.h2_kd ?? 0).toFixed(2)} K/D</span></div>
         </div>
         <table class="hl-table">
-          <thead><tr><th>Session Game</th><th class="num">Matches</th><th class="num">Avg Score</th><th class="num">Avg ADR</th></tr></thead>
+          <thead><tr><th>Game in session</th><th class="num">Matches</th><th class="num">Average score</th><th class="num">Average ADR</th></tr></thead>
           <tbody>${fatRows || `<tr><td colspan="4" class="meta-text">No session history yet.</td></tr>`}</tbody>
         </table>
       </div>
     </div>
-    <div class="ce-action-note"><strong>Action:</strong> ${esc(topLeak)}</div>`;
+    <div class="ce-action-note"><strong>Try this:</strong> ${esc(topLeak)}</div>`;
 }
 
 function renderCoachUtility(r, wrap) {
@@ -216,23 +216,23 @@ function renderCoachUtility(r, wrap) {
   const molIco = typeof csWeaponIcon === "function" ? csWeaponIcon("molotov") : "";
 
   const cards = [
-    [flashIco, "Flashes Thrown", u.flashes_thrown ?? 0, `${(u.enemies_per_flash ?? 0).toFixed(2)} enemies / flash`],
+    [flashIco, "Flashes Thrown", u.flashes_thrown ?? 0, `${(u.enemies_per_flash ?? 0).toFixed(2)} enemies per flash`],
     [flashIco, "Enemies Blinded", u.enemies_flashed ?? 0, `${(u.enemy_flash_s ?? 0).toFixed(1)}s total · ${u.flash_assists ?? 0} assists`],
-    [flashIco, "Team Flashes", u.team_flashes ?? 0, `${(u.team_flash_s ?? 0).toFixed(1)}s total friendly blind`],
+    [flashIco, "Team Flashes", u.team_flashes ?? 0, `${(u.team_flash_s ?? 0).toFixed(1)}s of teammates blinded`],
     [smkIco, "Smokes Thrown", u.smokes_thrown ?? 0, `${((u.smokes_thrown ?? 0) / Math.max(1, r.match_count)).toFixed(1)} / match`],
-    [heIco, "HE Grenades", u.hes_thrown ?? 0, `${u.he_damage ?? 0} dmg total`],
-    [molIco, "Molotov / Incendiary", u.molotovs_thrown ?? 0, `${u.fire_damage ?? 0} dmg total`],
-    [heIco, "Unused on Death", u.unused_util_count ?? 0, `$${(u.unused_util_value ?? 0).toLocaleString()} lost`],
-    [heIco, "Util Dmg / Match", r.util_dmg_per_match.toFixed(1), `${r.unused_util_per_death.toFixed(2)} nades left / death`],
+    [heIco, "HE Grenades", u.hes_thrown ?? 0, `${u.he_damage ?? 0} damage`],
+    [molIco, "Molotovs", u.molotovs_thrown ?? 0, `${u.fire_damage ?? 0} damage`],
+    [heIco, "Unused when you died", u.unused_util_count ?? 0, `$${(u.unused_util_value ?? 0).toLocaleString()} lost`],
+    [heIco, "Utility damage per match", r.util_dmg_per_match.toFixed(1), `${r.unused_util_per_death.toFixed(2)} grenades left per death`],
   ];
 
   const utilTip = (u.team_flash_s ?? 0) >= Math.max(4, (u.enemy_flash_s ?? 0) * 0.6)
-    ? `Team blind time (${(u.team_flash_s ?? 0).toFixed(1)}s) is almost matching enemy blind time. Throw high pop-flashes behind teammates.`
+    ? `You blind teammates (${(u.team_flash_s ?? 0).toFixed(1)}s) almost as long as enemies. Throw high pop flashes from behind your team.`
     : (u.unused_util_value ?? 0) >= 800 && r.unused_util_per_death >= 1.2
-      ? `$${(u.unused_util_value ?? 0).toLocaleString()} in unused utility lost on death. Spend early HEs/mollies on defaults before taking dry duels.`
+      ? `$${(u.unused_util_value ?? 0).toLocaleString()} of grenades lost when you died. Throw HEs and molotovs early.`
       : (u.enemies_per_flash ?? 0) < 0.7 && (u.flashes_thrown ?? 0) >= 5
-        ? `Only ${(u.enemies_per_flash ?? 0).toFixed(2)} enemies blinded per flash. Learn one pop-flash per site entry.`
-        : "Good utility discipline. Keep trading info smokes and pop-flashes for teammates.";
+        ? `Only ${(u.enemies_per_flash ?? 0).toFixed(2)} enemies blinded per flash. Learn one pop flash for each site.`
+        : "Good utility use. Keep flashing for your teammates.";
   const beltAudit = state.coachData?.utility_belt_audit;
   const beltRows = (beltAudit?.by_map || []).map((m) => `<tr>
     <td><strong>${esc(m.map_display)}</strong></td>
@@ -244,8 +244,8 @@ function renderCoachUtility(r, wrap) {
   </tr>`).join("");
   const beltSection = beltRows ? `
     <div class="ce-head" style="margin-top:12px;">
-      <span class="section-title">Pre-Round Utility Belt Audit</span>
-      <span class="meta-text mono">${beltAudit.total_unused} nades · $${Number(beltAudit.total_value || 0).toLocaleString()} lost</span>
+      <span class="section-title">Unused grenades by map</span>
+      <span class="meta-text mono">${beltAudit.total_unused} grenades · $${Number(beltAudit.total_value || 0).toLocaleString()} lost</span>
     </div>
     <table class="hl-table">
       <thead><tr><th>Map</th><th class="num">Matches</th><th class="num">Unused/D</th><th class="num">$/Death</th><th class="num">Total</th><th class="num">Early</th></tr></thead>
@@ -253,7 +253,7 @@ function renderCoachUtility(r, wrap) {
     </table>
     <div class="meta-text" style="margin-top:6px;">${esc(beltAudit.tip || "")}</div>` : "";
   wrap.innerHTML = `
-    <div class="ce-head"><span class="section-title">Utility Efficiency</span></div>
+    <div class="ce-head"><span class="section-title">Utility</span></div>
     <div class="ce-util-grid">
       ${cards.map(([ico, lbl, val, sub]) => `<div class="ce-kv">
         <span class="ce-k">${ico}<span>${esc(lbl)}</span></span>
@@ -262,14 +262,14 @@ function renderCoachUtility(r, wrap) {
       </div>`).join("")}
     </div>
     ${beltSection}
-    <div class="ce-action-note"><strong>Action:</strong> ${esc(utilTip)}</div>`;
+    <div class="ce-action-note"><strong>Try this:</strong> ${esc(utilTip)}</div>`;
 }
 
 function renderCoachBenchmarks(r, wrap) {
   const rows = COACH_BENCHMARKS.map((b) => {
     const val = b.get(r);
     if (val == null || !Number.isFinite(val)) {
-      return `<tr><td><strong>${esc(b.label)}</strong></td><td class="mono num">—</td><td colspan="4" class="meta-text">Insufficient data</td></tr>`;
+      return `<tr><td><strong>${esc(b.label)}</strong></td><td class="mono num">—</td><td colspan="4" class="meta-text">Not enough data</td></tr>`;
     }
     let tierIdx = 0;
     for (let i = 0; i < b.tiers.length; i++) {
@@ -305,19 +305,19 @@ function renderCoachBenchmarks(r, wrap) {
   }).filter(Boolean).sort((a, b) => a.pct - b.pct);
   const weakBench = scored[0];
   const benchTip = weakBench
-    ? `Lowest benchmark: ${weakBench.label} (${weakBench.val.toFixed(weakBench.unit === "ms" ? 0 : weakBench.unit === "°" ? 1 : 0)}${weakBench.unit} vs LE/FACEIT 6 target ${weakBench.target}${weakBench.unit}). Focus drills on that metric first.`
-    : "Scan more matches to compare against rank benchmarks.";
+    ? `Weakest stat: ${weakBench.label} (${weakBench.val.toFixed(weakBench.unit === "ms" ? 0 : weakBench.unit === "°" ? 1 : 0)}${weakBench.unit} against a LE / Faceit 6 target of ${weakBench.target}${weakBench.unit}). Practice that first.`
+    : "Scan more matches to compare by rank.";
 
   wrap.innerHTML = `
     <div class="ce-head">
-      <span class="section-title">Rank Benchmarks</span>
+      <span class="section-title">Rank comparison</span>
       <span class="meta-text mono">${BENCH_LABELS.join(" · ")}</span>
     </div>
     <table class="hl-table">
-      <thead><tr><th>Metric</th><th class="num">You</th><th>Tier Scale (Low → Pro)</th><th class="num">Bracket</th></tr></thead>
+      <thead><tr><th>Metric</th><th class="num">You</th><th>Ranks, low to pro</th><th class="num">Your rank</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <div class="ce-action-note"><strong>Action:</strong> ${esc(benchTip)}</div>`;
+    <div class="ce-action-note"><strong>Try this:</strong> ${esc(benchTip)}</div>`;
 }
 
 const CS2_SMOKE_LINEUPS = {
@@ -384,7 +384,7 @@ function renderCoachHeatmaps(r, wrap) {
   const allPts = r.heatmap_points || [];
   const maps = [...new Set(allPts.map((p) => p.map))];
   if (!maps.length) {
-    wrap.innerHTML = `<div class="meta-text" style="padding:12px 0;">No map coordinates recorded yet. Click <strong>Scan Archive</strong> to capture kill, death, flash, and smoke positions.</div>`;
+    wrap.innerHTML = `<div class="meta-text" style="padding:12px 0;">No positions yet. Click <strong>Scan Archive</strong> to add your kills, deaths, flashes and smokes.</div>`;
     return;
   }
   const selMap = maps.includes(state.coachHeatMap) ? state.coachHeatMap : maps[0];
@@ -432,7 +432,7 @@ function renderCoachHeatmaps(r, wrap) {
     ? mapSidePts.filter((p) => !hasZ(p)).length
     : 0;
   const legacyNote = legacyHiddenCount > 0
-    ? `${legacyHiddenCount} legacy dot${legacyHiddenCount === 1 ? "" : "s"} hidden (rescan demo for elevation)`
+    ? `${legacyHiddenCount} legacy dot${legacyHiddenCount === 1 ? "" : "s"} hidden (scan again to split floors)`
     : "";
   const mapLevelPts = (isMultiLevel && levelFilter !== "all")
     ? mapSidePts.filter((p) => hasZ(p) && (levelFilter === "upper" ? p.z >= radar.splitZ : p.z < radar.splitZ))
@@ -457,7 +457,7 @@ function renderCoachHeatmaps(r, wrap) {
     ];
     dotR = (k) => (k === "k" || k === "d" ? 12.5 : 9);
     strokeW = 3.2;
-    modeLabel = "official radar overview (click any dot to inspect)";
+    modeLabel = "Click a dot for details";
   } else {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of allPts.filter((q) => q.map === selMap)) {
@@ -476,7 +476,7 @@ function renderCoachHeatmaps(r, wrap) {
     ];
     dotR = (k) => (k === "k" || k === "d" ? 11 : 8);
     strokeW = 2.5;
-    modeLabel = "world X/Y auto-fit (click any dot to inspect)";
+    modeLabel = "No radar image for this map. Click a dot for details";
   }
 
   let selectedIdx = -1;
@@ -550,7 +550,7 @@ function renderCoachHeatmaps(r, wrap) {
   const kindToggles = kindMeta.map(([k, lbl, col]) => {
     const isOn = kinds[k] !== false;
     const cnt = kindCounts[k] || 0;
-    return `<button class="heat-kind-btn${isOn ? " on" : ""}" type="button" data-heat-kind="${k}" aria-pressed="${isOn}" title="Toggle ${lbl} points">
+    return `<button class="heat-kind-btn${isOn ? " on" : ""}" type="button" data-heat-kind="${k}" aria-pressed="${isOn}" title="Show or hide ${lbl}">
       <i class="spray-leg-dot" style="background:${col}"></i>${lbl}<span class="heat-kind-cnt mono">${cnt}</span>
     </button>`;
   }).join("");
@@ -558,7 +558,7 @@ function renderCoachHeatmaps(r, wrap) {
   const showLineups = Boolean(state.coachHeatShowLineups);
   const lineupCount = (CS2_SMOKE_LINEUPS[selMap.toLowerCase()] || []).length;
   const lineupToggle = lineupCount > 0
-    ? `<button class="heat-kind-btn${showLineups ? " on" : ""}" type="button" id="btn-heat-lineups" aria-pressed="${showLineups}" title="Show SVG smoke lineup arcs">
+    ? `<button class="heat-kind-btn${showLineups ? " on" : ""}" type="button" id="btn-heat-lineups" aria-pressed="${showLineups}" title="Show smoke lineups">
         <i class="spray-leg-dot" style="background:#38BDF8"></i>Lineups<span class="heat-kind-cnt mono">${lineupCount}</span>
       </button>`
     : "";
@@ -661,7 +661,7 @@ function renderCoachHeatmaps(r, wrap) {
 
     const strongHtml = strongSpots.length
       ? strongSpots.map((z) => `<div class="ma-chip ok"><strong>Hold ${esc(z.name)}</strong><span class="mono">${z.k}K / ${z.d}D</span></div>`).join("")
-      : `<div class="meta-text" style="font-size:11px;">Not enough kill-heavy angles yet.</div>`;
+      : `<div class="meta-text" style="font-size:11px;">No strong spots yet.</div>`;
 
     const avoidHtml = avoidSpots.length
       ? avoidSpots.map((z) => {
@@ -676,7 +676,7 @@ function renderCoachHeatmaps(r, wrap) {
             </div>
           </div>`;
         }).join("")
-      : `<div class="meta-text" style="font-size:11px;">No clear losing zones flagged yet.</div>`;
+      : `<div class="meta-text" style="font-size:11px;">No weak spots yet.</div>`;
 
     const utilParts = [];
     if (goodUtil.length) {
@@ -686,20 +686,20 @@ function renderCoachHeatmaps(r, wrap) {
       utilParts.push(`<div class="ma-util-line err">✗ <strong>Low-impact:</strong> ${badUtil.map((u) => `${esc(u.name)} (${u.f}F/${u.s}S)`).join(", ")}</div>`);
     }
     if (!utilParts.length) {
-      utilParts.push(`<div class="meta-text" style="font-size:11px;">${flashes} flash${flashes === 1 ? "" : "es"} · ${smokes} smoke${smokes === 1 ? "" : "s"} plotted on ${esc(mapTitle)}.</div>`);
+      utilParts.push(`<div class="meta-text" style="font-size:11px;">${flashes} flash${flashes === 1 ? "" : "es"} · ${smokes} smoke${smokes === 1 ? "" : "s"} shown on ${esc(mapTitle)}.</div>`);
     }
 
     return `<div class="ma-panel">
       <div class="ma-head">
-        <strong>${esc(mapTitle)} Analysis</strong>
+        <strong>${esc(mapTitle)}</strong>
         <span class="meta-text mono">${pts.length} pts</span>
       </div>
       ${kpiHtml}
       ${sideHtml}
-      <div class="ma-sec"><span class="ma-lbl">Engagement ranges</span>${rangeHtml}</div>
+      <div class="ma-sec"><span class="ma-lbl">Fight ranges</span>${rangeHtml}</div>
       <div class="ma-sec"><span class="ma-lbl">Strong holds</span>${strongHtml}</div>
-      <div class="ma-sec"><span class="ma-lbl">Zones to avoid</span>${avoidHtml}</div>
-      <div class="ma-sec"><span class="ma-lbl">Flashes &amp; smokes</span>${utilParts.join("")}</div>
+      <div class="ma-sec"><span class="ma-lbl">Weak spots</span>${avoidHtml}</div>
+      <div class="ma-sec"><span class="ma-lbl">Flashes and smokes</span>${utilParts.join("")}</div>
     </div>`;
   };
 
@@ -707,7 +707,7 @@ function renderCoachHeatmaps(r, wrap) {
     const analysis = buildMapAnalysisHtml();
     if (selIdx < 0 || !ptMeta[selIdx]) {
       return `<div class="heat-event-slot">
-        <div class="heat-event-empty meta-text">Click any dot on the radar to inspect its kill/death sightline &amp; fix.</div>
+        <div class="heat-event-empty meta-text">Click a dot to see that kill or death.</div>
       </div>${analysis}`;
     }
     const p = ptMeta[selIdx].p;
@@ -728,13 +728,13 @@ function renderCoachHeatmaps(r, wrap) {
     const reasonHtml = isDeath
       ? (p.rs
           ? `<div class="heat-ins-reason"><strong>Why you died:</strong> ${esc(p.rs)}</div>`
-          : `<div class="heat-ins-reason meta-text">Rescan demos via <strong>Scan Archive</strong> to generate per-death diagnosis and killer sightlines for older matches.</div>`)
+          : `<div class="heat-ins-reason meta-text">Run <strong>Scan Archive</strong> to add death details to older matches.</div>`)
       : isKill
-        ? `<div class="heat-ins-reason"><strong>Kill event:</strong> ${esc(metaParts || "Elimination")}${p.ox != null ? " · Dashed green line points to victim position." : ""}</div>`
+        ? `<div class="heat-ins-reason"><strong>Kill event:</strong> ${esc(metaParts || "Elimination")}${p.ox != null ? " · The dashed green line points to the victim." : ""}</div>`
         : `<div class="heat-ins-reason"><strong>${esc(badgeTxt)} detonation</strong> ${p.r ? `in R${p.r}` : ""} (${esc(sideTxt)} side).</div>`;
 
     const tipHtml = p.tip
-      ? `<div class="heat-ins-tip"><strong>How to do better:</strong> ${esc(p.tip)}</div>`
+      ? `<div class="heat-ins-tip"><strong>Next time:</strong> ${esc(p.tip)}</div>`
       : "";
 
     const deathClipHtml = isDeath
@@ -744,11 +744,11 @@ function renderCoachHeatmaps(r, wrap) {
                  data-death-clip-mid="${esc(p.mid || "")}"
                  data-death-clip-round="${esc(p.r || 0)}"
                  data-death-clip-tick="${esc(p.tk)}"
-                 ${p.mid ? "" : `disabled title="Match ID missing for this event"`}>Watch Death (6s)</button>
-               <span class="meta-text mono heat-death-hint">~25s cold · ~10s warm</span>
+                 ${p.mid ? "" : `disabled title="This event has no match ID"`}>Watch death (6s)</button>
+               <span class="meta-text mono heat-death-hint">About 10s, or 25s the first time</span>
              </div>`
           : `<div class="heat-death-clip-row">
-               <button class="btn btn-sm" type="button" disabled title="Rescan demo to enable tick-accurate death clips">Watch Death (6s)</button>
+               <button class="btn btn-sm" type="button" disabled title="Scan this demo again to watch deaths">Watch death (6s)</button>
                <span class="meta-text heat-death-hint">Rescan demo to enable</span>
              </div>`)
       : "";
@@ -945,21 +945,21 @@ function renderCoachHeatmaps(r, wrap) {
       const tick = parseInt(deathBtn.dataset.deathClipTick || "0", 10);
       const steamid64 = $("sel-coach-player")?.value || state.coachData?.steamid64 || "";
       if (!mid || !steamid64 || !Number.isFinite(tick) || tick < 0) {
-        if (typeof toast === "function") toast("Missing death event details.", 3500, "err");
+        if (typeof toast === "function") toast("No details for this death.", 3500, "err");
         return;
       }
       ipc("coach.death_clip", { match_id: mid, steamid64, round: Number.isFinite(round) ? round : 0, tick })
         .then((res) => {
           if (typeof toast !== "function") return;
           if (res?.action === "queued" || res?.action === "launched")
-            toast(`Sent death clip request for R${round} to ClipSharp.`, 3500, "ok");
+            toast(`ClipSharp is making the clip for round ${round}.`, 3500, "ok");
           else if (res?.action === "github")
-            toast("ClipSharp is not installed. Opened GitHub page.", 3200);
+            toast("ClipSharp isn't installed, so its GitHub page is open.", 3200);
           else if (res?.ok === false)
-            toast(res.error || "Death clip request failed.", 4000, "err");
+            toast(res.error || "Couldn't ask ClipSharp for the clip.", 4000, "err");
         })
         .catch((err) => {
-          if (typeof toast === "function") toast(`Death clip error: ${err.message}`, 4000, "err");
+          if (typeof toast === "function") toast(`Clip failed: ${err.message}`, 4000, "err");
         });
       return;
     }

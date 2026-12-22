@@ -15,7 +15,11 @@ public sealed record GsiRoundFeedback(
     string Severity, // "ok", "warn", "err"
     string Headline,
     IReadOnlyList<string> Issues,
-    string? Tip);
+    string? Tip,
+    int? NextCash = null, // projected from cash before the round award; null when it cannot be known
+    int LossStreak = 0,
+    int NextLossBonus = 0,
+    bool HalfEnds = false);
 
 public sealed record GsiBuyPhaseAdvice(
     int Round,
@@ -33,7 +37,14 @@ public sealed record GsiBuyPhaseAdvice(
     string Severity, // "ok", "warn", "err"
     string ActionHeadline,
     IReadOnlyList<string> Checklist,
-    string? HistoricalTip);
+    string? HistoricalTip,
+    int? CashIfLost = null,
+    int? CashIfWon = null,
+    bool HalfEnds = false,
+    bool HasArmor = false,
+    bool HasHelmet = false,
+    bool HasKit = false,
+    int NadeCount = 0);
 
 public sealed record GsiPostDeathSummary(
     int Round,
@@ -49,7 +60,35 @@ public sealed record GsiPostDeathSummary(
     string Severity, // "ok", "warn", "err"
     string Headline,
     IReadOnlyList<string> Issues,
-    string? Tip);
+    string? Tip,
+    int? CashIfLost = null,
+    int? CashIfWon = null,
+    bool HalfEnds = false);
+
+/// <summary>Round money rules shared by the live cards.</summary>
+public static class RoundEconomy
+{
+    public const int MaxCash = 16000;
+    /// <summary>Smallest award for a won round (elimination or time). Bomb and defuse wins pay more.</summary>
+    public const int WinAward = 3250;
+
+    public static int LossBonus(int lossStreak) => 1400 + Math.Clamp(lossStreak, 0, 4) * 500;
+
+    public static int FullBuyCost(string team) => team == "CT" ? 4100 : 3900;
+
+    public static int Add(int cash, int award) => Math.Clamp(cash + award, 0, MaxCash);
+
+    public static string Forecast(string team, int cash) =>
+        cash >= FullBuyCost(team) ? "Full buy" : cash >= 2400 ? "Force / half" : "Eco / save";
+
+    /// <summary>Rounds per half for modes that swap sides, or 0 when the mode is unknown.</summary>
+    public static int HalfLength(string? mode) => mode?.ToLowerInvariant() switch
+    {
+        "competitive" or "premier" => 12,
+        "scrimcomp2v2" => 8,
+        _ => 0,
+    };
+}
 
 /// <summary>
 /// Tracks live CS2 Game State Integration (GSI) payloads across a round and emits live buy-phase
@@ -68,6 +107,9 @@ public sealed class GsiRoundCoach
     private int _consecutiveLosses;
     private int? _mapCtLosses;
     private int? _mapTLosses;
+    private string _mapMode = "";
+    private int _roundLossStreak;
+    private bool _bombPlanted;
 
     // Live-round peak/last-seen telemetry for the local player
     private bool _sawLiveThisRound;
@@ -142,6 +184,7 @@ public sealed class GsiRoundCoach
 
         string? mapName = null;
         string? mapPhase = null;
+        string? mapMode = null;
         int mapRound = -1;
         int? mapCtLosses = null;
         int? mapTLosses = null;
@@ -149,6 +192,7 @@ public sealed class GsiRoundCoach
         {
             mapName = GetString(mapEl, "name");
             mapPhase = GetString(mapEl, "phase")?.ToLowerInvariant();
+            mapMode = GetString(mapEl, "mode");
             if (mapEl.TryGetProperty("round", out var rEl) && rEl.TryGetInt32(out var rNum))
                 mapRound = rNum;
             if (mapEl.TryGetProperty("team_ct", out var ctEl) && ctEl.ValueKind == JsonValueKind.Object &&
@@ -161,10 +205,12 @@ public sealed class GsiRoundCoach
 
         string? roundPhase = null;
         string? winTeam = null;
+        bool bombPlanted = false;
         if (root.TryGetProperty("round", out var roundEl) && roundEl.ValueKind == JsonValueKind.Object)
         {
             roundPhase = GetString(roundEl, "phase")?.ToLowerInvariant();
             winTeam = GetString(roundEl, "win_team")?.ToUpperInvariant();
+            bombPlanted = GetString(roundEl, "bomb") is "planted" or "exploded" or "defused";
         }
 
         GsiRoundFeedback? emitEnd = null;
@@ -178,6 +224,7 @@ public sealed class GsiRoundCoach
         lock (_gate)
         {
             if (!string.IsNullOrWhiteSpace(mapName)) _mapName = mapName;
+            if (mapMode != null) _mapMode = mapMode;
             if (mapCtLosses.HasValue) _mapCtLosses = mapCtLosses.Value;
             if (mapTLosses.HasValue) _mapTLosses = mapTLosses.Value;
 
@@ -215,6 +262,8 @@ public sealed class GsiRoundCoach
                     ResetRound();
                 }
 
+                _bombPlanted |= bombPlanted;
+
                 // Update player telemetry when present and strictly belonging to the local player (not spectating)
                 if (root.TryGetProperty("player", out var pEl) && pEl.ValueKind == JsonValueKind.Object)
                 {
@@ -227,6 +276,8 @@ public sealed class GsiRoundCoach
                     {
                         var team = GetString(pEl, "team")?.ToUpperInvariant();
                         if (team is "CT" or "T") _team = team;
+                        // The game may already count this round once it is over, so remember the streak it was played with
+                        if (roundPhase is "freezetime" or "live") _roundLossStreak = GetEffectiveLossStreak();
 
                         if (pEl.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.Object)
                         {
@@ -306,7 +357,7 @@ public sealed class GsiRoundCoach
                                 _deathUnusedUtilNames = string.Join(", ", _unusedUtil.Select(u => u.Name));
 
                                 int deathRound = mapRound >= 0 ? (mapRound == 0 ? 1 : mapRound) : Math.Max(1, _currentRound);
-                                emitDeath = BuildPostDeathSummary(deathRound, money);
+                                emitDeath = BuildPostDeathSummary(deathRound, money, mapRound >= 0 ? mapRound : _currentRound);
                                 LastDeathSummary = emitDeath;
                             }
 
@@ -508,6 +559,17 @@ public sealed class GsiRoundCoach
         return Math.Max(0, _consecutiveLosses);
     }
 
+    /// <summary>
+    /// What follows zero-based round <paramref name="mapRound"/>: money carries over, the half ends (cash resets),
+    /// or it is unknown because regulation ends or overtime rules apply.
+    /// </summary>
+    private (bool CashCarries, bool HalfEnds) NextRoundRules(int mapRound)
+    {
+        int half = RoundEconomy.HalfLength(_mapMode);
+        if (half == 0) return (true, false);
+        return (mapRound + 1 != half && mapRound + 1 < half * 2, mapRound + 1 == half);
+    }
+
     private (GsiBuyPhaseAdvice Advice, string Signature) BuildBuyAdvice(int mapRound)
     {
         int roundDisplay = mapRound == 0 ? 1 : Math.Max(1, mapRound);
@@ -516,8 +578,9 @@ public sealed class GsiRoundCoach
                              ((mapRound == 1 || mapRound == 13) && startWealth <= 1000 && _buyMoney <= 800);
 
         int lossStreak = GetEffectiveLossStreak();
-        int nextLossBonus = 1400 + Math.Min(4, lossStreak) * 500;
-        int fullBuyThreshold = _team == "CT" ? 4100 : 3900;
+        int nextLossBonus = RoundEconomy.LossBonus(lossStreak);
+        int fullBuyThreshold = RoundEconomy.FullBuyCost(_team);
+        var (cashCarries, halfEnds) = NextRoundRules(mapRound);
 
         string buyCall;
         int reserveFloor;
@@ -532,6 +595,13 @@ public sealed class GsiRoundCoach
         else if (startWealth >= fullBuyThreshold)
         {
             buyCall = "FULL BUY";
+            reserveFloor = 0;
+            targetSpend = startWealth;
+        }
+        else if (halfEnds)
+        {
+            // Cash resets after this round, so there is nothing to save for
+            buyCall = "FORCE BUY";
             reserveFloor = 0;
             targetSpend = startWealth;
         }
@@ -558,13 +628,13 @@ public sealed class GsiRoundCoach
         {
             severity = "err";
             headline = _liveMoney >= 650
-                ? "Buy Kevlar ($650) for your primary"
-                : "No armor with primary weapon";
+                ? "Buy Kevlar ($650) to go with your gun"
+                : "You have a gun but no armor";
         }
         else if (ecoOverspent)
         {
             severity = "err";
-            headline = $"Overspent eco (floor ${reserveFloor:N0} for next buy)";
+            headline = $"Overspent eco: keep ${reserveFloor:N0} for next buy";
         }
         else if (isPistolRound)
         {
@@ -572,23 +642,23 @@ public sealed class GsiRoundCoach
             {
                 severity = "warn";
                 headline = _team == "CT"
-                    ? "Buy Kevlar ($650) or Kit + util"
-                    : "Buy Kevlar ($650) or P250 + util";
+                    ? "Buy Kevlar ($650), or a kit and a grenade"
+                    : "Buy Kevlar ($650), or a P250 and a grenade";
             }
             else if (_liveMoney >= 400 && _team == "CT" && !_liveDefuseKit && _liveArmor > 0)
             {
                 severity = "warn";
-                headline = "Kit ($400) or Flash ($200) available";
+                headline = "You can afford a kit ($400) or flash ($200)";
             }
             else if (_liveMoney >= 300 && _liveNadeCount == 0)
             {
                 severity = "warn";
-                headline = $"${_liveMoney:N0} left - grab util or kit";
+                headline = $"${_liveMoney:N0} left. Buy a grenade";
             }
             else
             {
                 severity = "ok";
-                headline = "Pistol buy set - ready for live";
+                headline = "Pistol buy done";
             }
         }
         else if (buyCall is "FULL BUY" or "FORCE BUY")
@@ -601,7 +671,7 @@ public sealed class GsiRoundCoach
             else if (!_liveHasPrimary && _liveMoney >= 1800)
             {
                 severity = "warn";
-                headline = $"Buy primary weapon (${_liveMoney:N0} left)";
+                headline = $"Buy a rifle or SMG (${_liveMoney:N0} left)";
             }
             else if (_team == "CT" && !_liveDefuseKit && _liveMoney >= 400 && _liveHasPrimary)
             {
@@ -616,19 +686,19 @@ public sealed class GsiRoundCoach
             else if (_liveMoney >= 600 && _liveNadeCount < 3)
             {
                 severity = "warn";
-                headline = $"Spend ${_liveMoney:N0} on utility";
+                headline = $"Spend ${_liveMoney:N0} on grenades";
             }
             else if (_liveMoney >= 1000 && _liveHasPrimary)
             {
                 severity = "warn";
-                headline = $"${_liveMoney:N0} unspent - buy util or drop";
+                headline = $"${_liveMoney:N0} spare. Buy grenades or drop a gun";
             }
             else
             {
                 severity = "ok";
                 headline = _liveMoney >= 200
-                    ? $"Buy set (${_liveMoney:N0} banked)"
-                    : "Buy set - ready for live";
+                    ? $"Buy done (${_liveMoney:N0} saved)"
+                    : "Buy done";
             }
         }
         else
@@ -642,18 +712,19 @@ public sealed class GsiRoundCoach
             else
             {
                 severity = "ok";
-                headline = $"Save safe: ${_liveMoney:N0} (floor ${reserveFloor:N0})";
+                headline = $"Saving on track: ${_liveMoney:N0} (keep ${reserveFloor:N0})";
             }
         }
 
         var checklist = new List<string>(4)
         {
-            _liveArmor > 0 ? (_liveHelmet ? "Armor: Kevlar+Helm" : "Armor: Kevlar") : "Armor: None",
+            _liveArmor > 0 ? (_liveHelmet ? "Armor: Kevlar + helmet" : "Armor: Kevlar") : "Armor: None",
         };
         if (_team == "CT")
             checklist.Add(_liveDefuseKit ? "Kit: Ready" : "Kit: Missing ($400)");
-        checklist.Add($"Util: {_liveNadeCount} nade{(_liveNadeCount == 1 ? "" : "s")}");
-        checklist.Add(reserveFloor > 0 ? $"Save floor: ${reserveFloor:N0}" : $"Next loss: +${nextLossBonus:N0}");
+        checklist.Add($"Grenades: {_liveNadeCount}");
+        checklist.Add(halfEnds ? "Half ends: cash resets"
+            : reserveFloor > 0 ? $"Keep: ${reserveFloor:N0}" : $"Loss bonus: +${nextLossBonus:N0}");
 
         var advice = new GsiBuyPhaseAdvice(
             Round: roundDisplay,
@@ -671,7 +742,14 @@ public sealed class GsiRoundCoach
             Severity: severity,
             ActionHeadline: headline,
             Checklist: checklist,
-            HistoricalTip: _activeFreezetimeTip);
+            HistoricalTip: _activeFreezetimeTip,
+            CashIfLost: cashCarries ? RoundEconomy.Add(_liveMoney, nextLossBonus) : null,
+            CashIfWon: cashCarries ? RoundEconomy.Add(_liveMoney, RoundEconomy.WinAward) : null,
+            HalfEnds: halfEnds,
+            HasArmor: _liveArmor > 0,
+            HasHelmet: _liveHelmet,
+            HasKit: _liveDefuseKit,
+            NadeCount: _liveNadeCount);
 
         var sig = string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
@@ -679,11 +757,12 @@ public sealed class GsiRoundCoach
         return (advice, sig);
     }
 
-    private GsiPostDeathSummary BuildPostDeathSummary(int roundNum, int money)
+    private GsiPostDeathSummary BuildPostDeathSummary(int roundNum, int money, int mapRound)
     {
         int lossStreak = GetEffectiveLossStreak();
         int nextLossBonus = 1400 + Math.Min(4, lossStreak) * 500;
         int projectedNextCash = Math.Max(0, money + nextLossBonus);
+        var (cashCarries, halfEnds) = NextRoundRules(mapRound);
         int fullBuyThreshold = _team == "CT" ? 4100 : 3900;
         string nextBuyForecast = projectedNextCash >= fullBuyThreshold
             ? "Full Buy next"
@@ -697,36 +776,36 @@ public sealed class GsiRoundCoach
         if (!string.IsNullOrEmpty(_deathHeldBadItem))
         {
             issues.Add($"Caught holding {_deathHeldBadItem}");
-            tip ??= "Clear angles or step behind cover before switching off your gun.";
+            tip ??= "Check angles or get behind cover before you switch off your gun.";
         }
         if (_deathReloading && _deathReloadClip >= 10)
         {
             issues.Add($"Died mid-reload ({_deathReloadClip} bullets left)");
-            tip ??= "Resist reloading with 10+ bullets left outside hard cover.";
+            tip ??= "With 10+ bullets left, only reload behind cover.";
         }
         if (_deathFlashed >= 120)
         {
             issues.Add("Died heavily blinded");
-            tip ??= "Turn away on flash pop or tuck behind cover before re-peeking.";
+            tip ??= "Turn away from flashes, or get behind cover before you peek again.";
         }
         if (_deathUnusedUtilCount >= 2)
         {
-            issues.Add($"{_deathUnusedUtilCount} unused nades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
-            tip ??= "Throw early info/delay util before taking dry duels.";
+            issues.Add($"{_deathUnusedUtilCount} unused grenades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
+            tip ??= "Throw a grenade before you take a fight.";
         }
         else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg < 25)
         {
-            issues.Add($"Left 1 nade unused ({_deathUnusedUtilNames})");
+            issues.Add($"Left 1 grenade unused ({_deathUnusedUtilNames})");
         }
         if (_equipValue >= 2500 && _armor == 0)
         {
             issues.Add("Took a buy fight with no armor");
-            tip ??= "Buy Kevlar before taking rifle duels.";
+            tip ??= "Buy Kevlar before you fight rifles.";
         }
         if (_team == "CT" && !_defuseKit && _buyMoney >= 400 && _equipValue >= 2800)
         {
             issues.Add("No defuse kit on buy round");
-            tip ??= "Buy a kit ($400) on CT gun rounds when affordable.";
+            tip ??= "Buy a kit ($400) on CT gun rounds if you can.";
         }
 
         if (issues.Count > 4) issues.RemoveRange(4, issues.Count - 4);
@@ -737,8 +816,8 @@ public sealed class GsiRoundCoach
         {
             severity = "ok";
             headline = _roundKills >= 1
-                ? $"Traded out ({_roundKills}K, {_roundDmg} DMG)"
-                : $"Clean death - {nextBuyForecast}";
+                ? $"Got {_roundKills}K and {_roundDmg} damage first"
+                : $"No mistake found. {nextBuyForecast}";
         }
         else
         {
@@ -762,7 +841,10 @@ public sealed class GsiRoundCoach
             Severity: severity,
             Headline: headline,
             Issues: issues,
-            Tip: tip);
+            Tip: tip,
+            CashIfLost: cashCarries ? RoundEconomy.Add(money, nextLossBonus) : null,
+            CashIfWon: cashCarries ? RoundEconomy.Add(money, RoundEconomy.WinAward) : null,
+            HalfEnds: halfEnds);
     }
 
     private static string ClassifyBadHeldItem(string type, string name)
@@ -791,29 +873,29 @@ public sealed class GsiRoundCoach
             if (!string.IsNullOrEmpty(_deathHeldBadItem))
             {
                 issues.Add($"Caught holding {_deathHeldBadItem}");
-                tip ??= "Clear angles or step behind cover before switching off your gun.";
+                tip ??= "Check angles or get behind cover before you switch off your gun.";
             }
 
             if (_deathReloading && _deathReloadClip >= 10)
             {
                 issues.Add($"Died mid-reload ({_deathReloadClip} bullets left)");
-                tip ??= "Resist reloading with 10+ bullets left outside hard cover.";
+                tip ??= "With 10+ bullets left, only reload behind cover.";
             }
 
             if (_deathFlashed >= 120)
             {
                 issues.Add("Died heavily blinded");
-                tip ??= "Turn away on flash pop or tuck behind cover before re-peeking.";
+                tip ??= "Turn away from flashes, or get behind cover before you peek again.";
             }
 
             if (_deathUnusedUtilCount >= 2)
             {
-                issues.Add($"{_deathUnusedUtilCount} unused nades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
-                tip ??= "Throw early info/delay util before taking dry duels.";
+                issues.Add($"{_deathUnusedUtilCount} unused grenades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
+                tip ??= "Throw a grenade before you take a fight.";
             }
             else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg < 25)
             {
-                issues.Add($"Left 1 nade unused ({_deathUnusedUtilNames})");
+                issues.Add($"Left 1 grenade unused ({_deathUnusedUtilNames})");
             }
         }
 
@@ -821,27 +903,27 @@ public sealed class GsiRoundCoach
         if (won == false && _team == "CT" && !_defuseKit && _buyMoney >= 400 && _equipValue >= 2800)
         {
             issues.Add("No defuse kit on buy round");
-            tip ??= "Buy a kit ($400) on CT gun rounds when affordable.";
+            tip ??= "Buy a kit ($400) on CT gun rounds if you can.";
         }
         if (won == false && _equipValue >= 2500 && _armor == 0)
         {
             issues.Add("Took a buy fight with no armor");
-            tip ??= "Never buy a rifle without armor unless dropping for a teammate.";
+            tip ??= "Buy armor with your rifle, unless you're dropping for a teammate.";
         }
 
         // Impact & economy checks
         if (won == false && _roundKills == 0 && _roundDmg == 0)
         {
-            issues.Add("0 damage dealt this round");
-            tip ??= "Trade behind a teammate or open with chip HE/molly damage.";
+            issues.Add("No damage this round");
+            tip ??= "Follow a teammate in to trade, or throw an HE or molly first.";
         }
         if (won == false && _lastMoney >= 2900 && _equipValue < 2200)
         {
-            issues.Add($"Lost eco/force with ${_lastMoney:N0} unspent");
+            issues.Add($"Lost the round with ${_lastMoney:N0} unspent");
         }
         if (_consecutiveLosses >= 3)
         {
-            issues.Add($"{_consecutiveLosses} losses in a row — slow down");
+            issues.Add($"{_consecutiveLosses} losses in a row. Slow down");
         }
 
         // Keep overlay scannable: max 4 issues
@@ -853,11 +935,11 @@ public sealed class GsiRoundCoach
         {
             severity = "ok";
             if (!_died && won == false && _equipValue >= 3000)
-                headline = "Saved rifle cleanly";
+                headline = "Rifle saved";
             else if (_roundKills >= 2)
-                headline = $"Clean round — {_roundKills}K, {_roundDmg} dmg";
+                headline = $"Good round: {_roundKills}K, {_roundDmg} damage";
             else
-                headline = won == true ? "Round won — clean play" : "Solid try — no obvious leak";
+                headline = won == true ? "Round won, nothing to fix" : "No clear mistake";
         }
         else
         {
@@ -865,6 +947,23 @@ public sealed class GsiRoundCoach
                 ? "err"
                 : "warn";
             headline = issues[0];
+        }
+
+        // Once a round is over the game may already report the next round number, so use the round that was played
+        var (cashCarries, halfEnds) = NextRoundRules(_currentRound >= 0 ? _currentRound : roundNum);
+        int streakNow = won switch
+        {
+            true => Math.Max(0, _roundLossStreak - 1),
+            false => _roundLossStreak + 1,
+            _ => _roundLossStreak,
+        };
+        int? nextCash = null;
+        if (cashCarries && won.HasValue)
+        {
+            // Terrorists who stay alive until time runs out get no loss bonus
+            bool paid = won.Value || _died || _team == "CT" || _bombPlanted;
+            if (paid)
+                nextCash = RoundEconomy.Add(_liveMoney, won.Value ? RoundEconomy.WinAward : RoundEconomy.LossBonus(_roundLossStreak));
         }
 
         return new GsiRoundFeedback(
@@ -879,13 +978,18 @@ public sealed class GsiRoundCoach
             Severity: severity,
             Headline: headline,
             Issues: issues,
-            Tip: tip);
+            Tip: tip,
+            NextCash: nextCash,
+            LossStreak: streakNow,
+            NextLossBonus: RoundEconomy.LossBonus(streakNow),
+            HalfEnds: halfEnds);
     }
 
     private void ResetRound()
     {
         _sawLiveThisRound = false;
         _died = false;
+        _bombPlanted = false;
         _buyMoney = 0;
         _equipValue = 0;
         _armor = 0;
@@ -1166,40 +1270,40 @@ public static class FreezetimeTipBuilder
         if (string.IsNullOrWhiteSpace(reason)) return null;
         if (reason.Contains("mid-reload", StringComparison.OrdinalIgnoreCase)) return "reload";
         if (reason.Contains("Caught holding", StringComparison.OrdinalIgnoreCase)) return "caught";
-        if (reason.Contains("self-blinded", StringComparison.OrdinalIgnoreCase)) return "self_blind";
+        if (reason.Contains("self-blinded", StringComparison.OrdinalIgnoreCase) || reason.Contains("your own flash", StringComparison.OrdinalIgnoreCase)) return "self_blind";
         if (reason.Contains("re-peek", StringComparison.OrdinalIgnoreCase) ||
             reason.Contains("Swung immediately after getting a kill", StringComparison.OrdinalIgnoreCase)) return "repeek";
-        if (reason.Contains("unused nades", StringComparison.OrdinalIgnoreCase)) return "unused_util";
+        if (reason.Contains("unused nades", StringComparison.OrdinalIgnoreCase) || reason.Contains("unused grenades", StringComparison.OrdinalIgnoreCase)) return "unused_util";
         if (reason.Contains("Isolated (", StringComparison.OrdinalIgnoreCase)) return "isolated";
-        if (reason.Contains("Man-up throw", StringComparison.OrdinalIgnoreCase)) return "man_up";
-        if (reason.Contains("Post-plant T death", StringComparison.OrdinalIgnoreCase)) return "post_plant";
+        if (reason.Contains("Man-up throw", StringComparison.OrdinalIgnoreCase) || reason.Contains("Died a player up", StringComparison.OrdinalIgnoreCase)) return "man_up";
+        if (reason.Contains("Post-plant T death", StringComparison.OrdinalIgnoreCase) || reason.Contains("after the plant", StringComparison.OrdinalIgnoreCase)) return "post_plant";
         return null;
     }
 
     private static string LeakLabel(string leak) => leak switch
     {
-        "reload" => "Mid-reload",
-        "caught" => "Caught off gun",
+        "reload" => "Died reloading",
+        "caught" => "Caught without a gun",
         "self_blind" => "Self-blinded",
-        "repeek" => "Greedy re-peek",
-        "unused_util" => "Unused nades",
-        "isolated" => "Isolated deaths",
-        "man_up" => "Man-up throws",
-        "post_plant" => "Post-plant deaths",
-        _ => "Discipline leak",
+        "repeek" => "Re-peeking",
+        "unused_util" => "Unused grenades",
+        "isolated" => "Dying alone",
+        "man_up" => "Dying a player up",
+        "post_plant" => "Deaths after the plant",
+        _ => "Mistake",
     };
 
     private static string LeakAction(string leak) => leak switch
     {
         "reload" => "reload behind cover",
-        "caught" => "clear angle before switching",
-        "self_blind" => "throw deeper flashes",
-        "repeek" => "reposition after kill 1",
-        "unused_util" => "use util before peeking",
-        "isolated" => "play closer for trade",
-        "man_up" => "hold crossfires up a man",
-        "post_plant" => "play time after plant",
-        _ => "slow down and use util",
+        "caught" => "check the angle before switching",
+        "self_blind" => "throw flashes further",
+        "repeek" => "move after your first kill",
+        "unused_util" => "throw a grenade before peeking",
+        "isolated" => "play closer to a teammate",
+        "man_up" => "hold crossfires when a player up",
+        "post_plant" => "play for time after the plant",
+        _ => "slow down and use grenades",
     };
 
     private static string SightlineAction(string distBucket, string callout)

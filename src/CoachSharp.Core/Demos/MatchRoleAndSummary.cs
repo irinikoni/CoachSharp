@@ -110,17 +110,17 @@ public static class MatchRoleClassifier
                 ? new MatchRoleBadge("the_carry", "The Carry", "gold",
                     $"{score.ToString("0.00", CultureInfo.InvariantCulture)} score · {adr:0} ADR · {row.Kills}K",
                     tag("the_carry", [
-                        "Backpack zipped, chiropractor booked",
+                        "You carried. Check your back",
                         "Four teammates owe you a skin",
-                        "Turned a lobby into a personal DM server",
-                        "You queued for 5v5 and ran it solo",
+                        "Treated the server like deathmatch",
+                        "Queued 5v5, played it solo",
                     ]))
                 : new MatchRoleBadge("tragic_carry", "Tragic Carry", "amber",
                     $"{score.ToString("0.00", CultureInfo.InvariantCulture)} score · {adr:0} ADR in a loss",
                     tag("tragic_carry", [
-                        "Did everything except defuse with your teeth",
-                        "Dropped a clinic and still lost ELO",
-                        "Nothing hurts quite like top fragging a red square",
+                        "Did everything but win it",
+                        "Great game, lost anyway",
+                        "Top frag, red square",
                         "That match owed you a refund",
                     ]));
         }
@@ -131,9 +131,9 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("sharpshooter", "Sharpshooter", "cyan",
                 $"{sniperKills}/{row.Kills} kills on sniper ({sniperShare:0}%)",
                 tag("sharpshooter", [
-                    "Charged $4,750 rent on that lane",
-                    "Turned peeking you into a loading screen",
-                    "No-scope insurance not included",
+                    "Nobody crossed that lane for free",
+                    "Peeking you was a bad idea",
+                    "One shot was usually enough",
                 ]));
         }
 
@@ -142,9 +142,9 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("headhunter", "Headhunter", "cyan",
                 $"{hsPct:0}% HS · {row.Kills}K",
                 tag("headhunter", [
-                    "Bodies are strictly optional today",
+                    "Heads only today",
                     "Crosshair glued to helmets",
-                    "Left the spray pattern untouched",
+                    "Never needed a full spray",
                 ]));
         }
 
@@ -154,8 +154,8 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("the_closer", "The Closer", "emerald",
                 $"{row.ClutchesWon}/{row.ClutchesAttempted} clutches won",
                 tag("the_closer", [
-                    "Heart rate stayed flat while everyone muted up",
-                    "Four dead teammates coaching wrong, and you still pulled it off",
+                    "Stayed calm when it came down to you",
+                    "Won it with four dead teammates giving advice",
                     "Sold them the fake and kept the round",
                 ]));
         }
@@ -167,7 +167,7 @@ public static class MatchRoleClassifier
                 $"{row.OpeningWins}W-{row.OpeningLosses}L opening duels ({openWr:0}%)",
                 tag("entry_fragger", [
                     "Walked in first and stayed standing",
-                    "Broke the door down so the team could jog in",
+                    "Opened the door for the team",
                     "Site belonged to you by 1:35",
                 ]));
         }
@@ -176,11 +176,11 @@ public static class MatchRoleClassifier
         if (utilDmg >= 95 || row.EnemyFlashS >= 14.0 || row.FlashAssists >= 3)
         {
             return new MatchRoleBadge("utility_master", "Utility Master", "cyan",
-                $"{utilDmg} util dmg · {row.EnemyFlashS:0.0}s flash · {row.FlashAssists} ast",
+                $"{utilDmg} utility damage · {row.EnemyFlashS:0.0}s flash · {row.FlashAssists} ast",
                 tag("utility_master", [
-                    "Gave the enemy team permanent monitor glare",
-                    "Half their HP vanished before you peeked",
-                    "Got every dollar's worth out of the belt",
+                    "The enemy spent the match blind",
+                    "Your grenades did half the work",
+                    "Got your money's worth from every grenade",
                 ]));
         }
 
@@ -191,8 +191,8 @@ public static class MatchRoleClassifier
                 $"CT {ctAdr:0} ADR · {ctKd:0.00} K/D",
                 tag("anchor", [
                     "Site closed, try the other one",
-                    "Five Ts walked in, none signed the guestbook",
-                    "Sat alone on site waiting for a rotate that never came",
+                    "Nobody got through your site",
+                    "Held the site. The rotate never came",
                 ]));
         }
 
@@ -203,8 +203,8 @@ public static class MatchRoleClassifier
                 $"{row.TradeKills} trade K · {row.Assists}A · {kast:0}% KAST",
                 tag("the_trader", [
                     "Never let a teammate die for free",
-                    "Instant karma department",
-                    "Second man in, cleanest job done",
+                    "Whoever killed your teammate didn't last",
+                    "Second in, cleaned up",
                 ]));
         }
 
@@ -214,9 +214,9 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("support", "Support", "cyan",
                 $"{row.FlashesThrown}F/{row.SmokesThrown}S · {row.EnemyFlashS:0.0}s blind",
                 tag("support", [
-                    "Fed everyone else white screens and free kills",
-                    "Scoreboard won't thank you, the round win will",
-                    "Running utility like it's a full-time shift",
+                    "Your flashes set up the kills",
+                    "Quiet on the scoreboard, big for rounds",
+                    "Grenades all match",
                 ]));
         }
 
@@ -226,7 +226,7 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("eco_demon", "Eco Demon", "gold",
                 $"{ecoKills}K/{ecoDeaths}D in eco/hero buys",
                 tag("eco_demon", [
-                    "Broke their economy with a pistol and a dream",
+                    "Broke their economy with a pistol",
                     "Full buys hate to see you on a Deagle",
                     "More dangerous with $800 than $4,750",
                 ]));
@@ -239,20 +239,20 @@ public static class MatchRoleClassifier
                 $"{row.Kills}K/{row.Deaths}D · {adr:0} ADR",
                 tag("glass_cannon", [
                     "Never met a fight you didn't swing",
-                    "Loud, violent, and back in spawn every 40 seconds",
-                    "Great damage. Terrible life expectancy.",
+                    "Swung everything and didn't live long",
+                    "Great damage, short lives",
                 ]));
         }
 
         // 11. Half-split storytellers
         if (half.H1Rounds >= 6 && half.H2Rounds >= 6 && half.DeltaAdr >= 24)
         {
-            return new MatchRoleBadge("slow_starter", "Second-Half Spike", "cyan",
+            return new MatchRoleBadge("slow_starter", "Strong second half", "cyan",
                 $"H1 {half.H1Adr:0} → H2 {half.H2Adr:0} ADR (+{half.DeltaAdr:0})",
                 tag("slow_starter", [
-                    "Treated the first half like a warm-up DM",
-                    "Monitor finally turned on after halftime",
-                    "Slept through R1-12, woke up swinging",
+                    "Used the first half to warm up",
+                    "Woke up at halftime",
+                    "Quiet first half, loud second",
                 ]));
         }
         if (half.H1Rounds >= 6 && half.H2Rounds >= 6 && half.DeltaAdr <= -24)
@@ -260,9 +260,9 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("late_fade", "Late Fade", "slate",
                 $"H1 {half.H1Adr:0} → H2 {half.H2Adr:0} ADR ({half.DeltaAdr:0})",
                 tag("late_fade", [
-                    "Peaked at round 7 and watched from the death cam after",
-                    "Hands got cold right when it counted",
-                    "Great first half, mysterious disappearance after",
+                    "Peaked early, then watched from the death cam",
+                    "Went cold when it counted",
+                    "Great first half, then gone",
                 ]));
         }
 
@@ -270,11 +270,11 @@ public static class MatchRoleClassifier
         if (row.UnusedUtilOnDeath >= 10 && row.UnusedUtilValueOnDeath >= 2500)
         {
             return new MatchRoleBadge("full_belt", "Full Belt", "red",
-                $"{row.UnusedUtilOnDeath} nades unused (${row.UnusedUtilValueOnDeath:N0})",
+                $"{row.UnusedUtilOnDeath} grenades unused (${row.UnusedUtilValueOnDeath:N0})",
                 tag("full_belt", [
-                    "Died with enough grenades to open a kiosk in spawn",
+                    "Died holding a shop's worth of grenades",
                     "Saving that flash for CS3?",
-                    "Shopkeeper's favorite customer",
+                    "Bought grenades, kept them",
                 ]));
         }
 
@@ -283,8 +283,8 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("passenger", "Passenger", "slate",
                 $"Won with {score.ToString("0.00", CultureInfo.InvariantCulture)} score · {adr:0} ADR",
                 tag("passenger", [
-                    "Window seat, seatbelt on, free ELO",
-                    "Got the green square without sweating once",
+                    "Along for the ride, still got the win",
+                    "Green square, no sweat",
                     "Showed up, dropped a smoke, collected the win",
                 ]));
         }
@@ -294,16 +294,16 @@ public static class MatchRoleClassifier
             return new MatchRoleBadge("off_game", "Off Game", "red",
                 $"{score.ToString("0.00", CultureInfo.InvariantCulture)} score · {row.Kills}/{row.Deaths}",
                 tag("off_game", [
-                    "Everyone else got a highlight reel. You got cardio.",
+                    "Lots of running, not much else",
                     "Blame the mouse pad and queue next",
-                    "We never speak of this demo again",
+                    "Forget this one and queue again",
                 ]));
         }
 
         return new MatchRoleBadge("flex", "Flex", "slate",
             $"{score.ToString("0.00", CultureInfo.InvariantCulture)} score · {adr:0} ADR · {kast:0}% KAST",
             tag("flex", [
-                "Honest shift, zero drama",
+                "Solid, quiet game",
                 "Quietly held the whole thing together",
                 "Did a little of everything and didn't throw",
             ]));
@@ -390,7 +390,7 @@ public static class MatchRoleClassifier
                 .Select(g => new { Map = g.Key, Rating = g.Average(x => x.Rating) })
                 .OrderByDescending(x => x.Rating)
                 .FirstOrDefault()?.Map ?? "";
-            var topLeak = report.WeakSpots.FirstOrDefault()?.Title ?? "No major leak";
+            var topLeak = report.WeakSpots.FirstOrDefault()?.Title ?? "Nothing big to fix";
             rollups.Add(new MatchSessionRollup(
                 group.Count,
                 wins,
@@ -438,10 +438,10 @@ public static class MatchRoleClassifier
         var worst = byMap.FirstOrDefault(m => m.Deaths >= 10 && m.UnusedPerDeath >= 0.8);
 
         var tip = worst != null
-            ? $"Worst belt leak: {worst.MapDisplay} ({worst.UnusedPerDeath:0.00} nades/death, ${worst.ValuePerDeath:0}/death). Spend one early smoke or HE before taking contact."
+            ? $"You waste the most grenades on {worst.MapDisplay} ({worst.UnusedPerDeath:0.00} per death, ${worst.ValuePerDeath:0}). Throw a smoke or HE before you take a fight."
             : avgUpd >= 1.0
-                ? $"Averaging {avgUpd:0.00} unused nades per death (${totalValue:N0} lost). Throw utility before dry duels."
-                : "Solid utility spend before death. Keep clearing danger angles with nades first.";
+                ? $"You die with {avgUpd:0.00} unused grenades on average (${totalValue:N0} lost). Throw them before you fight."
+                : "You use your grenades well. Keep clearing angles with them.";
 
         return new UtilityBeltAudit(totalDeaths, totalUnused, totalValue, avgUpd, avgVpd, totalEarly, worst?.MapDisplay, tip, byMap);
     }
