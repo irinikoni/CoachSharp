@@ -80,6 +80,29 @@ internal static class Program
             }
         }
 
+        // Draw every phase in each layout; GDI and the font lookup must also work in the AOT build
+        foreach (var (w, h) in new[] { (1920, 1080), (1920, 1200), (1280, 960), (1280, 720), (3440, 1440) })
+        {
+            var window = new PixelRect(0, 0, w, h);
+            foreach (var content in new[]
+            {
+                OverlayContentBuilder.ForBuy(OverlaySamples.Buy, OverlaySamples.Rounds, OverlaySamples.AimTip),
+                OverlayContentBuilder.ForDeath(OverlaySamples.Death, OverlaySamples.Rounds),
+                OverlayContentBuilder.ForRound(OverlaySamples.Round, OverlaySamples.Rounds),
+            })
+            {
+                var layout = Cs2HudLayout.Compute(window, 1.5, "right-top", content.Phase);
+                foreach (var z in Cs2HudLayout.GetHudZones(window, content.Phase))
+                {
+                    if (layout.Card.IntersectionArea(z) != 0 || (layout.Strip?.IntersectionArea(z) ?? 0) != 0)
+                        return 4;
+                }
+                var card = OverlayRenderer.RenderCard(content, layout.Card.Width, layout.Card.Height, layout.Scale, layout.Strip == null);
+                if (card.Width > layout.Card.Width || card.Height > layout.Card.Height || !HasText(card)) return 5;
+                if (layout.Strip is { } s && !HasText(OverlayRenderer.RenderStrip(content, s.Width, s.Height, layout.Scale))) return 6;
+            }
+        }
+
         var stateDto = new CoachOverlayStateDto(
             OverlayEnabled: true,
             OverlayCorner: "right-top",
@@ -99,8 +122,8 @@ internal static class Program
         var deathDto = new CoachLiveDeathDto(
             Round: 4, Map: "de_mirage", Team: "CT", Kills: 1, Damage: 85, Money: 1800,
             LossStreak: 1, NextLossBonus: 1900, ProjectedNextCash: 3700, NextBuyForecast: "Force / Half next",
-            Severity: "warn", Headline: "Left 1 nade unused (Smoke)",
-            Issues: ["Left 1 nade unused (Smoke)"], Tip: "Throw util early.");
+            Severity: "warn", Headline: "Left 1 grenade unused (Smoke)",
+            Issues: ["Left 1 grenade unused (Smoke)"], Tip: "Throw your grenades early.");
 
         _ = JsonSerializer.Serialize(stateDto, CoachJsonContext.Default.CoachOverlayStateDto);
         _ = JsonSerializer.Serialize(buyDto, CoachJsonContext.Default.CoachLiveBuyDto);
@@ -109,6 +132,15 @@ internal static class Program
 
         Console.WriteLine("COACH_SELFTEST_OK");
         return 0;
+    }
+
+    /// <summary>True when the panel has near-white opaque pixels, which only text produces.</summary>
+    private static bool HasText(OverlayBitmap b)
+    {
+        int bright = 0;
+        for (int i = 0; i < b.Pixels.Length; i += 4)
+            if (b.Pixels[i + 1] > 200 && b.Pixels[i + 3] > 230) bright++;
+        return bright > 100;
     }
 
     private static void BootstrapNativeDlls()

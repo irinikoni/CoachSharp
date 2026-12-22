@@ -118,74 +118,17 @@ internal sealed class CoachIpcHandler
                 return BuildOverlayState();
 
             case "coach.overlay.test":
-                _showOverlay(new GsiRoundFeedback(
-                    Round: 11,
-                    MapName: "de_mirage",
-                    Team: "CT",
-                    Won: false,
-                    Kills: 0,
-                    Headshots: 0,
-                    Damage: 42,
-                    Died: true,
-                    Severity: "err",
-                    Headline: "2 unused nades ($500): Flash, Smoke",
-                    Issues:
-                    [
-                        "2 unused nades ($500): Flash, Smoke",
-                        "Died mid-reload (18 bullets left)",
-                        "No defuse kit on buy round",
-                    ],
-                    Tip: "Spend early delay util and reload only behind hard cover."));
+                _showOverlay(OverlaySamples.Round);
                 return new JsonObject { ["ok"] = true };
 
             case "coach.overlay.test_buy":
-                _showBuyOverlay?.Invoke(new GsiBuyPhaseAdvice(
-                    Round: 5,
-                    MapName: "de_mirage",
-                    Team: "CT",
-                    IsPistolRound: false,
-                    StartWealth: 4300,
-                    CurrentMoney: 1200,
-                    EquipValue: 3100,
-                    TargetSpend: 4300,
-                    ReserveFloor: 0,
-                    LossStreak: 1,
-                    NextLossBonus: 1900,
-                    BuyCall: "FULL BUY",
-                    Severity: "warn",
-                    ActionHeadline: "Buy Defuse Kit ($400) + Flash ($200)",
-                    Checklist:
-                    [
-                        "Armor: Kevlar+Helm",
-                        "Kit: Missing ($400)",
-                        "Util: 1 nade",
-                        "Next loss: +$1,900",
-                    ],
-                    HistoricalTip: _settings.FreezetimeTipEnabled
-                        ? "Mirage CT · Mid >30m (1K/5D): smoke first or play off-angle"
-                        : null));
+                _showBuyOverlay?.Invoke(_settings.FreezetimeTipEnabled
+                    ? OverlaySamples.Buy
+                    : OverlaySamples.Buy with { HistoricalTip = null });
                 return new JsonObject { ["ok"] = true };
 
             case "coach.overlay.test_death":
-                _showDeathOverlay?.Invoke(new GsiPostDeathSummary(
-                    Round: 8,
-                    MapName: "de_inferno",
-                    Team: "CT",
-                    Kills: 1,
-                    Damage: 84,
-                    Money: 1850,
-                    LossStreak: 2,
-                    NextLossBonus: 2400,
-                    ProjectedNextCash: 4250,
-                    NextBuyForecast: "Full Buy next",
-                    Severity: "warn",
-                    Headline: "Left 1 nade unused (Smoke)",
-                    Issues:
-                    [
-                        "Left 1 nade unused (Smoke)",
-                        "Died without kit ($400) on CT gun round",
-                    ],
-                    Tip: "Throw early info/delay util before taking dry duels."));
+                _showDeathOverlay?.Invoke(OverlaySamples.Death);
                 return new JsonObject { ["ok"] = true };
 
             case "coach.overlay.hide":
@@ -444,6 +387,9 @@ internal sealed class CoachIpcHandler
             ["baseline_deltas"] = JsonSerializer.SerializeToNode(deltas, CoreJsonContext.Default.ListMatchMetricDelta),
             ["half_split"] = JsonSerializer.SerializeToNode(halfSplit, CoreJsonContext.Default.MatchHalfSplit),
             ["utility_belt"] = JsonSerializer.SerializeToNode(belt, CoreJsonContext.Default.UtilityBeltAudit),
+            ["aim_review"] = AimReview.Build(row.AimFights) is { } aim
+                ? JsonSerializer.SerializeToNode(aim, CoreJsonContext.Default.AimReviewReport)
+                : null,
             ["report"] = JsonSerializer.SerializeToNode(report, CoreJsonContext.Default.CoachReport),
         };
     }
@@ -527,7 +473,7 @@ internal sealed class CoachIpcHandler
     private JsonObject SendDeathClipToClipper(JsonElement args)
     {
         if (args.ValueKind != JsonValueKind.Object)
-            return new JsonObject { ["ok"] = false, ["error"] = "Invalid death clip parameters." };
+            return new JsonObject { ["ok"] = false, ["error"] = "Couldn't make that clip." };
 
         var matchId = args.TryGetProperty("match_id", out var mEl) ? mEl.GetString() : null;
         var steamId = args.TryGetProperty("steamid64", out var sEl) ? sEl.GetString() : null;
@@ -538,7 +484,7 @@ internal sealed class CoachIpcHandler
             !SuiteActionValidator.IsValidSteamId64(steamId) ||
             round < 0 || tick < 0)
         {
-            return new JsonObject { ["ok"] = false, ["error"] = "Invalid death clip parameters." };
+            return new JsonObject { ["ok"] = false, ["error"] = "Couldn't make that clip." };
         }
 
         var exe = ClipperPresenceDetector.FindExecutablePath();
@@ -657,7 +603,7 @@ internal sealed class CoachIpcHandler
     private async Task<JsonNode?> ScanSharedArchiveAsync()
     {
         if (Interlocked.CompareExchange(ref _scanBusy, 1, 0) != 0)
-            return JsonSerializer.SerializeToNode(new CoachScanResultDto(false, 0, 0, 0, "", "Scan already running."), CoachJsonContext.Default.CoachScanResultDto);
+            return JsonSerializer.SerializeToNode(new CoachScanResultDto(false, 0, 0, 0, "", "A scan is already running."), CoachJsonContext.Default.CoachScanResultDto);
 
         try
         {

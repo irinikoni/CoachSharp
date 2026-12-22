@@ -243,7 +243,7 @@ public sealed class GsiBuyAndDeathTests
         Assert.Equal("Full Buy next", death.NextBuyForecast);
         Assert.Equal("err", death.Severity);
         Assert.Contains(death.Issues, i => i.Contains("mid-reload"));
-        Assert.Contains(death.Issues, i => i.Contains("2 unused nades"));
+        Assert.Contains(death.Issues, i => i.Contains("2 unused grenades"));
 
         // Now dead player spectates an alive CT/T teammate (player.steamid != provider.steamid)!
         // Must NOT overwrite local player's 1K / 108 DMG / died state, while still processing round over!

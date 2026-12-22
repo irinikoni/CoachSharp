@@ -198,6 +198,7 @@ internal sealed class CoachCompanionWindow : IDisposable
     private readonly object _tipCacheGate = new();
     private string? _cachedTipKey;
     private string? _cachedTipValue;
+    private string? _cachedAimTip;
     private bool _hasCachedTip;
     private int _tipCacheVersion;
     private EventWaitHandle? _actionReadyEvent;
@@ -243,7 +244,7 @@ internal sealed class CoachCompanionWindow : IDisposable
             _settings,
             _gsi,
             _watcher,
-            fb => PostUi(() => _overlay.ShowFeedback(fb)),
+            fb => PostUi(() => _overlay.ShowFeedback(fb, OverlaySamples.Rounds)),
             () => PostUi(_overlay.Hide),
             corner => PostUi(() => _overlay.SetCorner(corner)),
             ApplyGsiSettings,
@@ -254,10 +255,10 @@ internal sealed class CoachCompanionWindow : IDisposable
             },
             GetLiveRoundsSnapshot,
             GetHotkeyState,
-            () => PostUi(_overlay.HideFreezetimeTip),
+            () => PostUi(_overlay.HideBuyAdvice),
             InvalidateFreezetimeTipCache,
-            advice => PostUi(() => _overlay.ShowBuyAdvice(advice)),
-            summary => PostUi(() => _overlay.ShowPostDeath(summary)),
+            advice => PostUi(() => _overlay.ShowBuyAdvice(advice, OverlaySamples.Rounds, _settings.FreezetimeTipEnabled ? OverlaySamples.AimTip : null)),
+            summary => PostUi(() => _overlay.ShowPostDeath(summary, OverlaySamples.Rounds)),
             () => _overlay.GetDisplaySnapshot(),
             () => PostUi(RefreshActiveBuyAdviceOverlay));
 
@@ -306,7 +307,7 @@ internal sealed class CoachCompanionWindow : IDisposable
         _hwnd = CreateWindowExW(
             0,
             WindowClassName,
-            "CoachSharp — Companion",
+            "CoachSharp",
             WS_OVERLAPPEDWINDOW,
             initialBounds.Left,
             initialBounds.Top,
@@ -405,13 +406,13 @@ internal sealed class CoachCompanionWindow : IDisposable
             if (!string.IsNullOrEmpty(csgoDir))
             {
                 if (!Cs2GsiListener.InstallConfig(csgoDir, port, _settings.GsiToken, Cs2GsiListener.CoachConfigFileName, "CoachSharp GSI v1"))
-                    _gsi.SetError("CS2 cfg folder not found.");
+                    _gsi.SetError("Couldn't find CS2's cfg folder.");
                 else
                     _gsi.SetError(null);
             }
             else
             {
-                _gsi.SetError("Live CS2 folder not found; listener ready on 127.0.0.1:" + port);
+                _gsi.SetError("Couldn't find CS2. Listening on 127.0.0.1:" + port);
             }
         }
         catch (Exception ex)
@@ -423,6 +424,19 @@ internal sealed class CoachCompanionWindow : IDisposable
     private List<CoachLiveRoundDto> GetLiveRoundsSnapshot()
     {
         lock (_liveGate) return [.. _liveRounds];
+    }
+
+    /// <summary>Finished rounds of the match on <paramref name="map"/>, for the overlay's form and Live Guard.</summary>
+    private List<OverlayRoundMark> GetRoundMarks(string map, int round)
+    {
+        lock (_liveGate)
+        {
+            // The feed keeps the previous match until a new round ends, so ignore rounds that cannot be from this one
+            if (_liveRounds.Count > 0 && (_liveRounds[^1].Round > round ||
+                !string.Equals(_liveRounds[^1].Map, map, StringComparison.OrdinalIgnoreCase)))
+                return [];
+            return _liveRounds.Select(r => new OverlayRoundMark(r.Won, r.Damage, r.Died, r.Issues)).ToList();
+        }
     }
 
     private static CoachLiveRoundDto ToLiveRoundDto(GsiRoundFeedback fb) => new(
@@ -466,7 +480,8 @@ internal sealed class CoachCompanionWindow : IDisposable
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
-        PostUi(() => _overlay.ShowFeedback(fb));
+        var marks = GetRoundMarks(fb.MapName, fb.Round);
+        PostUi(() => _overlay.ShowFeedback(fb, marks));
     }
 
     private void OnRoundStarted()
@@ -518,7 +533,9 @@ internal sealed class CoachCompanionWindow : IDisposable
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
-        PostUi(() => _overlay.ShowBuyAdvice(effective));
+        var marks = GetRoundMarks(effective.MapName, effective.Round);
+        var aimTip = GetAimTip();
+        PostUi(() => _overlay.ShowBuyAdvice(effective, marks, aimTip));
     }
 
     private void RefreshActiveBuyAdviceOverlay()
@@ -530,7 +547,7 @@ internal sealed class CoachCompanionWindow : IDisposable
         {
             HistoricalTip = _settings.FreezetimeTipEnabled ? _roundCoach.ActiveFreezetimeTip : null,
         };
-        _overlay.ShowBuyAdvice(effective);
+        _overlay.ShowBuyAdvice(effective, GetRoundMarks(effective.MapName, effective.Round), GetAimTip());
     }
 
     private void OnPlayerDied(GsiPostDeathSummary summary)
@@ -560,7 +577,8 @@ internal sealed class CoachCompanionWindow : IDisposable
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
-        PostUi(() => _overlay.ShowPostDeath(summary));
+        var marks = GetRoundMarks(summary.MapName, summary.Round);
+        PostUi(() => _overlay.ShowPostDeath(summary, marks));
     }
 
     private string? GetCachedFreezetimeTip(string map, string team)
@@ -578,17 +596,25 @@ internal sealed class CoachCompanionWindow : IDisposable
             version = _tipCacheVersion;
         }
 
-        var tip = ReadFreezetimeTipFromDb(normMap, normTeam);
+        var (tip, aimTip) = ReadTipsFromDb(normMap, normTeam);
         lock (_tipCacheGate)
         {
             if (_tipCacheVersion == version)
             {
                 _cachedTipKey = key;
                 _cachedTipValue = tip;
+                _cachedAimTip = aimTip;
                 _hasCachedTip = true;
             }
         }
         return tip;
+    }
+
+    /// <summary>The player's usual miss, read together with the map tip when freeze time starts.</summary>
+    private string? GetAimTip()
+    {
+        if (!_settings.FreezetimeTipEnabled) return null;
+        lock (_tipCacheGate) return _cachedAimTip;
     }
 
     private void InvalidateFreezetimeTipCache()
@@ -598,14 +624,15 @@ internal sealed class CoachCompanionWindow : IDisposable
             _tipCacheVersion++;
             _cachedTipKey = null;
             _cachedTipValue = null;
+            _cachedAimTip = null;
             _hasCachedTip = false;
         }
     }
 
-    private static string? ReadFreezetimeTipFromDb(string normMap, string normTeam)
+    private static (string? MapTip, string? AimTip) ReadTipsFromDb(string normMap, string normTeam)
     {
         var dbPath = CoachPaths.GetSharedLedgerDbPath();
-        if (!File.Exists(dbPath)) return null;
+        if (!File.Exists(dbPath)) return (null, null);
         try
         {
             var connStr = new SqliteConnectionStringBuilder
@@ -632,7 +659,7 @@ internal sealed class CoachCompanionWindow : IDisposable
                         players.Add((sid, rd.GetInt32(1)));
                 }
             }
-            if (players.Count == 0) return null;
+            if (players.Count == 0) return (null, null);
 
             ulong targetSid = 0;
             try
@@ -645,17 +672,18 @@ internal sealed class CoachCompanionWindow : IDisposable
             catch { }
             if (targetSid == 0) targetSid = players[0].Sid;
 
-            var matches = new List<PlayerMatchStats>();
-            using (var cmd = conn.CreateCommand())
+            List<PlayerMatchStats> ReadMatches(string? map, int limit)
             {
-                cmd.CommandText = """
+                var matches = new List<PlayerMatchStats>();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
                     SELECT stats_json FROM player_match_stats
-                    WHERE steamid64 = $sid AND LOWER(map) = LOWER($map)
+                    WHERE steamid64 = $sid{(map == null ? "" : " AND LOWER(map) = LOWER($map)")}
                     ORDER BY played_at_utc DESC, match_id DESC
-                    LIMIT 50;
+                    LIMIT {limit};
                     """;
                 cmd.Parameters.AddWithValue("$sid", targetSid.ToString(CultureInfo.InvariantCulture));
-                cmd.Parameters.AddWithValue("$map", normMap);
+                if (map != null) cmd.Parameters.AddWithValue("$map", map);
                 using var rd = cmd.ExecuteReader();
                 while (rd.Read())
                 {
@@ -666,14 +694,15 @@ internal sealed class CoachCompanionWindow : IDisposable
                     }
                     catch { }
                 }
+                return matches;
             }
 
-            return FreezetimeTipBuilder.Build(matches, normMap, normTeam);
+            return (FreezetimeTipBuilder.Build(ReadMatches(normMap, 50), normMap, normTeam), AimReview.BuildTip(ReadMatches(null, 10)));
         }
         catch (Exception ex)
         {
             SafeLog.Warn($"Freezetime tip read skipped: {ex.Message}");
-            return null;
+            return (null, null);
         }
     }
 
@@ -961,10 +990,10 @@ internal sealed class CoachCompanionWindow : IDisposable
                 AppendMenuW(menu, MF_STRING | (_settings.OverlayEnabled ? MF_CHECKED : 0u), new UIntPtr(IDM_TRAY_OVERLAY), overlayLabel);
                 var imp = _watcher.GetStatus();
                 var autoLabel = imp.ClipperDetected
-                    ? "Auto-import: Paused (ClipSharp)"
+                    ? "Auto-import: off (ClipSharp)"
                     : _settings.AutoImportEnabled
-                        ? "Auto-import: Active"
-                        : "Auto-import: Off";
+                        ? "Auto-import: on"
+                        : "Auto-import: off";
                 AppendMenuW(menu, MF_STRING | MF_GRAYED, new UIntPtr(IDM_TRAY_AUTOIMPORT), autoLabel);
                 AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
                 AppendMenuW(menu, MF_STRING, new UIntPtr(IDM_TRAY_QUIT), "Quit");

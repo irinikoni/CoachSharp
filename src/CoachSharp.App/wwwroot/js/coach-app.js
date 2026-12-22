@@ -220,7 +220,7 @@ function formatTierArrow(key, val) {
   const absTxt = b.unit === "ms" ? `${Math.round(Math.abs(diff))}ms` : b.unit === "°" ? `${Math.abs(diff).toFixed(1)}°` : `${Math.abs(diff).toFixed(key === "score" ? 2 : 0)}${b.unit}`;
   const arrow = ok ? "▲" : "▼";
   const label = typeof BENCH_LABELS !== "undefined" ? BENCH_LABELS[idx] : "Tier";
-  return `<span class="tier-arrow ${ok ? "ok" : "err"}" title="vs ${esc(label)} target (${target}${b.unit})">${arrow} ${absTxt}</span>`;
+  return `<span class="tier-arrow ${ok ? "ok" : "err"}" title="Target for ${esc(label)}: ${target}${b.unit}">${arrow} ${absTxt}</span>`;
 }
 
 function renderHomeSessionStrip(session) {
@@ -236,7 +236,7 @@ function renderHomeSessionStrip(session) {
   el.classList.remove("hidden");
   el.innerHTML = `
     <div class="session-left">
-      <span class="session-k">Latest Session${day ? ` · ${esc(day)}` : ""}</span>
+      <span class="session-k">Last session${day ? ` · ${esc(day)}` : ""}</span>
       <span class="session-v mono ${wlCls}">${session.wins}W–${session.losses}L</span>
       <span class="meta-text mono">${session.matches} match${session.matches === 1 ? "" : "es"}</span>
       <span class="session-sep">·</span>
@@ -261,7 +261,7 @@ function renderHomeHub(r) {
   const mapVal = topMap ? `${topMap.map_display} ${topMap.win_pct.toFixed(0)}% WR` : "No maps yet";
   const mapSubHtml = topMap
     ? `<span>${maps.length} map${maps.length === 1 ? "" : "s"}</span><span>${mapEvents} points</span>`
-    : `<span>Scan demos to unlock 2D radar</span>`;
+    : `<span>Scan demos to see your radar</span>`;
 
   // 2. Spray & weapons summary
   const wpns = (r.weapons || []).slice().sort((a, b) => (b.kills || 0) - (a.kills || 0));
@@ -271,7 +271,7 @@ function renderHomeHub(r) {
   const wVal = topWpn ? `${wIco}<span>${esc(wName)}</span>` : "—";
   const wSubHtml = topWpn
     ? `<span>${topWpn.kills}K</span><span>${topWpn.hs_pct.toFixed(0)}% HS</span><span>${r.spray_acc_pct.toFixed(0)}% spray</span>`
-    : `<span>Open Mechanics for spray paths</span>`;
+    : `<span>Spray paths are in Mechanics</span>`;
 
   // 3. Tactics & discipline summary
   const disc = r.discipline || {};
@@ -284,7 +284,7 @@ function renderHomeHub(r) {
   if (caught > 0) leaks.push(`${caught} caught`);
   const tacSubHtml = leaks.length
     ? leaks.slice(0, 2).map((s) => `<span>${esc(s)}</span>`).join("")
-    : `<span>Clean round discipline</span>`;
+    : `<span>No round mistakes</span>`;
 
   // 4. Live overlay summary
   const ov = state.overlayState;
@@ -292,15 +292,15 @@ function renderHomeHub(r) {
   const ovOn = ov ? Boolean(ov.overlay_enabled) : true;
   const liveVal = ov?.gsi_map
     ? `In match · ${String(ov.gsi_map).replace(/^(de|cs)_/, "")}`
-    : (gsiLive ? "Live sync ready" : "Live sync off");
-  const liveSubHtml = `<span>Overlay ${ovOn ? "ON" : "OFF"}</span><span>${state.liveRounds.length} round${state.liveRounds.length === 1 ? "" : "s"}</span>`;
+    : (gsiLive ? "Live sync ready" : "CS2 sync off");
+  const liveSubHtml = `<span>Overlay ${ovOn ? "on" : "off"}</span><span>${state.liveRounds.length} round${state.liveRounds.length === 1 ? "" : "s"}</span>`;
 
   const topMapArt = topMap ? mapArtFileForMap(topMap.map) : null;
   const mapHubBg = topMapArt ? ` style="--hub-bg:url('${esc(topMapArt)}')"` : "";
   hub.innerHTML = `
     <button class="hub-card${topMapArt ? " has-bg-art" : ""}"${mapHubBg} type="button" data-jump-tab="maps">
       <div class="hub-card-top">
-        <span class="hub-card-k">Maps &amp; radar</span>
+        <span class="hub-card-k">Maps and radar</span>
         <span class="hub-card-go" aria-hidden="true">›</span>
       </div>
       <div class="hub-card-v mono">${esc(mapVal)}</div>
@@ -308,7 +308,7 @@ function renderHomeHub(r) {
     </button>
     <button class="hub-card" type="button" data-jump-tab="mechanics" data-jump-sub="spray">
       <div class="hub-card-top">
-        <span class="hub-card-k">Spray &amp; weapons</span>
+        <span class="hub-card-k">Spray and weapons</span>
         <span class="hub-card-go" aria-hidden="true">›</span>
       </div>
       <div class="hub-card-v wpn-chip mono">${wVal}</div>
@@ -316,7 +316,7 @@ function renderHomeHub(r) {
     </button>
     <button class="hub-card" type="button" data-jump-tab="tactics" data-jump-sub="discipline">
       <div class="hub-card-top">
-        <span class="hub-card-k">Tactics &amp; discipline</span>
+        <span class="hub-card-k">Tactics and discipline</span>
         <span class="hub-card-go" aria-hidden="true">›</span>
       </div>
       <div class="hub-card-v mono ${discCls}">${discScore}/100</div>
@@ -395,12 +395,12 @@ function renderOverviewMatches(r) {
 
   if (showAllBtn) {
     showAllBtn.classList.remove("hidden");
-    showAllBtn.textContent = expanded ? "⤡ Compact 5 cards" : `⤢ Expand all ${sorted.length} + metrics`;
+    showAllBtn.textContent = expanded ? "⤡ Show last 5" : `⤢ Show all ${sorted.length}`;
   }
   if (hint) {
     hint.textContent = expanded
-      ? `All ${sorted.length} matches · full metrics`
-      : `Latest ${Math.min(5, sorted.length)} · click to review`;
+      ? `All ${sorted.length} matches`
+      : `Last ${Math.min(5, sorted.length)} · click to review`;
   }
 
   const getHlInfo = (mid) => {
@@ -424,8 +424,8 @@ function renderOverviewMatches(r) {
       const hlBadge = hlCount > 0
         ? `<span class="hl-badge${bestK >= 5 ? " ace" : ""}" title="${hlCount} possible highlight round${hlCount === 1 ? "" : "s"}">${hlTag}${hlCount > 1 ? ` +${hlCount - 1}` : ""}</span>`
         : "";
-      const clipBtn = `<button class="btn btn-sm row-clip-btn" type="button" data-open-clipper="${esc(t.match_id)}" title="${clipperFound ? "Open this match demo in ClipSharp" : "ClipSharp not detected — open GitHub page"}">${clipperFound ? "Clip ↗" : "Clipper ↗"}</button>`;
-      return `<div class="match-card ${t.won ? "is-win" : "is-loss"}"${bgStyle} data-open-match="${esc(t.match_id)}" role="button" tabindex="0" title="Click to review match &amp; possible highlights">
+      const clipBtn = `<button class="btn btn-sm row-clip-btn" type="button" data-open-clipper="${esc(t.match_id)}" title="${clipperFound ? "Open this match demo in ClipSharp" : "ClipSharp isn't installed. Opens its GitHub page"}">${clipperFound ? "Clip ↗" : "ClipSharp ↗"}</button>`;
+      return `<div class="match-card ${t.won ? "is-win" : "is-loss"}"${bgStyle} data-open-match="${esc(t.match_id)}" role="button" tabindex="0" title="Click to review this match">
         <div class="match-card-left">
           <div class="match-card-top">
             <span class="match-card-wl ${t.won ? "win" : "loss"}">${t.won ? "WIN" : "LOSS"}</span>
@@ -469,8 +469,8 @@ function renderOverviewMatches(r) {
     const hlBadge = hlCount > 0
       ? `<span class="hl-badge${bestK >= 5 ? " ace" : ""}" title="${hlCount} possible highlight round${hlCount === 1 ? "" : "s"}">${hlTag}${hlCount > 1 ? ` +${hlCount - 1}` : ""}</span>`
       : `<span class="meta-text">—</span>`;
-    const clipBtn = `<button class="btn btn-sm row-clip-btn" type="button" data-open-clipper="${esc(t.match_id)}" title="${clipperFound ? "Open this match demo in ClipSharp" : "ClipSharp not detected — open GitHub page"}">${clipperFound ? "Clip ↗" : "Clipper ↗"}</button>`;
-    return `<tr data-open-match="${esc(t.match_id)}" title="Click to review match &amp; possible highlights">
+    const clipBtn = `<button class="btn btn-sm row-clip-btn" type="button" data-open-clipper="${esc(t.match_id)}" title="${clipperFound ? "Open this match demo in ClipSharp" : "ClipSharp isn't installed. Opens its GitHub page"}">${clipperFound ? "Clip ↗" : "ClipSharp ↗"}</button>`;
+    return `<tr data-open-match="${esc(t.match_id)}" title="Click to review this match">
     <td><strong>${esc(t.map)}</strong> <span class="meta-text mono">${esc(fmtShortMatchDate(t.played_at_utc))}</span></td>
     <td class="${t.won ? "coach-won" : "coach-lost"}"><strong>${t.won ? "W" : "L"}</strong></td>
     <td>${renderRoleBadgeHtml(rolesByMatch[t.match_id], true) || `<span class="meta-text">—</span>`}</td>
@@ -511,7 +511,7 @@ function renderMechanicsView(r) {
       ? (typeof sortCoachRows === "function" && sort.col ? sortCoachRows(r.weapons || [], sort.col, sort.dir) : (r.weapons || []))
       : [];
     if (!weapons.length) {
-      body.innerHTML = `<tr><td colspan="7" class="meta-text" style="padding:14px 8px;">No weapon telemetry yet. Scan demos in the filter bar or use the practice modes above.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="meta-text" style="padding:14px 8px;">No weapon stats yet. Scan demos, or try the practice modes above.</td></tr>`;
     } else {
       const maxKills = Math.max(1, ...weapons.map((w) => w.kills || 0));
       body.innerHTML = weapons.map((w) => {
@@ -540,7 +540,7 @@ function renderMechanicsView(r) {
 
   const breakdowns = $("coach-breakdowns");
   if (breakdowns && !hasMatches) {
-    breakdowns.innerHTML = `<div class="view-empty-hint">No hit-region telemetry yet. Scan demos to compare Head, Chest, Stomach, and range K/D stats.</div>`;
+    breakdowns.innerHTML = `<div class="view-empty-hint">No hit stats yet. Scan demos to see hits by body part and K/D by range.</div>`;
   }
 
   const bw = $("mech-benchmarks-wrap");
@@ -549,8 +549,8 @@ function renderMechanicsView(r) {
       renderCoachBenchmarks(r, bw);
     } else {
       bw.innerHTML = `
-        <div class="ce-head"><span class="section-title">Rank Benchmarks</span></div>
-        <div class="view-empty-hint">Scan demos for historical rank benchmarks, or open Peek Duel above for live Premier and Faceit rank simulation.</div>`;
+        <div class="ce-head"><span class="section-title">Rank comparison</span></div>
+        <div class="view-empty-hint">Scan demos to compare your stats by rank, or try Peek Duel above.</div>`;
     }
   }
 }
@@ -590,7 +590,7 @@ function renderMapsView(r) {
   if (countEl) countEl.textContent = `${maps.length}`;
   if (!maps.length) {
     rail.innerHTML = `<div class="view-empty-hint">No maps recorded yet.</div>`;
-    stage.innerHTML = `<div class="view-empty-hint">Scan demos to view radar heatmaps.</div>`;
+    stage.innerHTML = `<div class="view-empty-hint">Scan demos to see your heatmaps.</div>`;
     return;
   }
 
@@ -611,7 +611,7 @@ function renderMapsView(r) {
       </div>
       <div class="map-rail-meta">
         <span>${m.matches} match${m.matches === 1 ? "" : "es"} · ${m.rating.toFixed(2)} Score</span>
-        <span>${m.adr.toFixed(0)} ADR · ${m.opening_wr.toFixed(0)}% op</span>
+        <span>${m.adr.toFixed(0)} ADR · ${m.opening_wr.toFixed(0)}% opening</span>
       </div>
       <div class="map-rail-bar"><span class="map-rail-fill ${fillCls}" style="width:${Math.max(4, Math.min(100, m.win_pct)).toFixed(0)}%"></span></div>
     </button>`;
@@ -638,7 +638,7 @@ async function openMatchDrawer(matchId) {
   if (!drawer || !back || !body) return;
 
   if (title) title.textContent = "Loading match…";
-  body.innerHTML = `<div class="view-empty-hint">Loading match report…</div>`;
+  body.innerHTML = `<div class="view-empty-hint">Reading this match…</div>`;
   back.classList.remove("hidden");
   drawer.classList.remove("hidden");
 
@@ -646,7 +646,7 @@ async function openMatchDrawer(matchId) {
     const steamid64 = $("sel-coach-player")?.value || state.coachData?.steamid64 || "";
     const detail = await ipc("coach.match", { steamid64, match_id: matchId });
     if (!detail || !detail.report) {
-      body.innerHTML = `<div class="view-empty-hint">Match details not found in local database.</div>`;
+      body.innerHTML = `<div class="view-empty-hint">This match isn't in your database.</div>`;
       return;
     }
     const r = detail.report;
@@ -669,7 +669,7 @@ async function openMatchDrawer(matchId) {
       if (!dm || dm.delta === 0) return "";
       const sign = dm.delta > 0 ? "+" : "";
       const valTxt = key === "score" ? dm.delta.toFixed(2) : dm.unit === "ms" ? `${Math.round(dm.delta)}ms` : `${dm.delta.toFixed(1)}${dm.unit}`;
-      return `<span class="kpi-delta ${dm.better ? "ok" : "err"}" title="vs your rolling average (${dm.baseline}${dm.unit})">${sign}${valTxt}</span>`;
+      return `<span class="kpi-delta ${dm.better ? "ok" : "err"}" title="Compared with your average of ${dm.baseline}${dm.unit}">${sign}${valTxt}</span>`;
     };
 
     const kpis = [
@@ -696,14 +696,14 @@ async function openMatchDrawer(matchId) {
         </div>
         <div class="drawer-role-reason mono">${esc(role.reason || "")}</div>
         <div class="drawer-role-split">
-          <div class="drawer-role-mini ok"><span class="drawer-mini-k">Top Strength</span><span>${esc(topWinCard ? `${topWinCard.label} ${topWinCard.score}/100` : `${r.adr.toFixed(0)} ADR`)}</span></div>
-          <div class="drawer-role-mini err"><span class="drawer-mini-k">Top Leak</span><span>${esc(topLeakSpot ? `${topLeakSpot.title} (${topLeakSpot.metric})` : "Clean match")}</span></div>
+          <div class="drawer-role-mini ok"><span class="drawer-mini-k">Best</span><span>${esc(topWinCard ? `${topWinCard.label} ${topWinCard.score}/100` : `${r.adr.toFixed(0)} ADR`)}</span></div>
+          <div class="drawer-role-mini err"><span class="drawer-mini-k">Work on</span><span>${esc(topLeakSpot ? `${topLeakSpot.title} (${topLeakSpot.metric})` : "Clean match")}</span></div>
         </div>
       </div>` : "";
 
     const halfHtml = hs && (hs.h1_rounds > 0 || hs.h2_rounds > 0) ? `
       <div class="drawer-section">
-        <div class="drawer-sec-title">Half Split (H1 vs H2) <span class="half-tag mono">${esc(hs.tag || "")}</span></div>
+        <div class="drawer-sec-title">First half vs second <span class="half-tag mono">${esc(hs.tag || "")}</span></div>
         <div class="half-split-grid">
           <div class="half-box">
             <span class="drawer-kpi-lbl">Half 1${hs.h1_side ? ` · ${esc(hs.h1_side)}` : ""} (${hs.h1_rounds}R)</span>
@@ -721,10 +721,10 @@ async function openMatchDrawer(matchId) {
 
     const beltHtml = belt && belt.total_deaths > 0 ? `
       <div class="drawer-section">
-        <div class="drawer-sec-title">Pre-Round Utility Belt</div>
+        <div class="drawer-sec-title">Grenades left unused</div>
         <div class="ce-kv-grid">
-          <div class="ce-kv"><span class="ce-k">Unused / Death</span><span class="ce-v mono">${Number(belt.unused_per_death || 0).toFixed(2)}</span><span class="meta-text">${belt.total_unused} nades total</span></div>
-          <div class="ce-kv"><span class="ce-k">Value Lost</span><span class="ce-v mono">$${Number(belt.total_value || 0).toLocaleString()}</span><span class="meta-text">$${Math.round(belt.value_per_death || 0)}/death · ${belt.early_unused || 0} early</span></div>
+          <div class="ce-kv"><span class="ce-k">Unused per death</span><span class="ce-v mono">${Number(belt.unused_per_death || 0).toFixed(2)}</span><span class="meta-text">${belt.total_unused} grenades total</span></div>
+          <div class="ce-kv"><span class="ce-k">Money lost</span><span class="ce-v mono">$${Number(belt.total_value || 0).toLocaleString()}</span><span class="meta-text">$${Math.round(belt.value_per_death || 0)}/death · ${belt.early_unused || 0} early</span></div>
         </div>
       </div>` : "";
 
@@ -768,11 +768,11 @@ async function openMatchDrawer(matchId) {
             <span class="meta-text mono">${h.hs}/${h.kills} HS</span>
           </div>`;
         }).join("")}</div>`
-      : `<div class="meta-text">No 3K+ multi-kill rounds flagged in this demo.</div>`;
+      : `<div class="meta-text">No rounds with 3 or more kills.</div>`;
 
     const clipPrompt = highlights.length
-      ? `${highlights.length} possible highlight${highlights.length === 1 ? "" : "s"} in this match. Want to clip ${highlights.length === 1 ? "it" : "them"}?`
-      : "Want to inspect or clip rounds from this demo?";
+      ? `${highlights.length} possible highlight${highlights.length === 1 ? "" : "s"} to clip.`
+      : "Watch or clip rounds from this demo in ClipSharp.";
     const clipActions = clipperFound
       ? `<button class="btn btn-primary btn-sm" type="button" data-open-clipper="${esc(detail.match_id)}">Open in ClipSharp ↗</button>
          <button class="btn btn-sm" type="button" data-open-url="${esc(ghUrl)}">GitHub ↗</button>`
@@ -785,7 +785,7 @@ async function openMatchDrawer(matchId) {
       </div>
       <div class="drawer-section">
         <div class="drawer-sec-head-row">
-          <div class="drawer-sec-title" style="margin-bottom:0;">Match Summary</div>
+          <div class="drawer-sec-title" style="margin-bottom:0;">Match summary</div>
           <label class="tier-picker meta-text">vs tier
             <select id="sel-drawer-bench-tier" class="select select-xs">${tierOptions}</select>
           </label>
@@ -798,10 +798,11 @@ async function openMatchDrawer(matchId) {
           </div>`).join("")}
         </div>
       </div>
+      ${typeof renderAimReview === "function" ? renderAimReview(detail.aim_review) : ""}
       ${halfHtml}
       ${beltHtml}
       <div class="drawer-section">
-        <div class="drawer-sec-title">Possible Highlights &amp; Clipper</div>
+        <div class="drawer-sec-title">Highlights</div>
         ${hlRowsHtml}
         <div class="drawer-clip-cta">
           <span class="meta-text">${esc(clipPrompt)}</span>
@@ -809,22 +810,23 @@ async function openMatchDrawer(matchId) {
         </div>
       </div>
       <div class="drawer-section">
-        <div class="drawer-sec-title">Category Pillars</div>
+        <div class="drawer-sec-title">Scores</div>
         <div class="drawer-pillars">${pillars}</div>
       </div>
       <div class="drawer-section">
-        <div class="drawer-sec-title">Discipline Snapshot</div>
+        <div class="drawer-sec-title">Discipline</div>
         <div class="ce-kv-grid">
-          <div class="ce-kv"><span class="ce-k">Discipline Score</span><span class="ce-v mono">${d.score ?? 0}/100</span></div>
-          <div class="ce-kv"><span class="ce-k">Greedy Re-peeks</span><span class="ce-v mono">${d.greedy_repeeks ?? 0}</span></div>
-          <div class="ce-kv"><span class="ce-k">Bad Reload Deaths</span><span class="ce-v mono">${d.bad_reload_deaths ?? 0}</span></div>
-          <div class="ce-kv"><span class="ce-k">Caught Util/Knife/C4</span><span class="ce-v mono">${(d.caught_util_deaths ?? 0) + (d.caught_knife_deaths ?? 0) + (d.caught_c4_deaths ?? 0)}</span></div>
+          <div class="ce-kv"><span class="ce-k">Score</span><span class="ce-v mono">${d.score ?? 0}/100</span></div>
+          <div class="ce-kv"><span class="ce-k">Greedy re-peeks</span><span class="ce-v mono">${d.greedy_repeeks ?? 0}</span></div>
+          <div class="ce-kv"><span class="ce-k">Died reloading</span><span class="ce-v mono">${d.bad_reload_deaths ?? 0}</span></div>
+          <div class="ce-kv"><span class="ce-k">Caught without a gun</span><span class="ce-v mono">${(d.caught_util_deaths ?? 0) + (d.caught_knife_deaths ?? 0) + (d.caught_c4_deaths ?? 0)}</span></div>
         </div>
       </div>
       <div class="drawer-section">
-        <div class="drawer-sec-title">Match Leaks &amp; Action Notes</div>
-        <div class="coach-spots">${spots || `<div class="meta-text">No major leaks flagged in this match.</div>`}</div>
+        <div class="drawer-sec-title">What to fix</div>
+        <div class="coach-spots">${spots || `<div class="meta-text">Nothing big to fix in this match.</div>`}</div>
       </div>`;
+    if (typeof bindAimReview === "function") bindAimReview(body, detail.aim_review);
     $("sel-drawer-bench-tier")?.addEventListener("change", (ev) => {
       state.benchTierIdx = parseInt(ev.target.value, 10) || 0;
       try { localStorage.setItem("coachBenchTier", String(state.benchTierIdx)); } catch {}
@@ -940,14 +942,14 @@ async function showPostMatchSummaryCard(matchId, steamid64) {
       <div class="pmc-sub meta-text mono">${detail.kills}/${detail.deaths}/${detail.assists} · ${r.adr.toFixed(0)} ADR · ${r.local_score.toFixed(2)} score</div>
       ${detail.role?.tagline ? `<div class="pmc-quip">${esc(detail.role.tagline)}</div>` : ""}
       <div class="pmc-sec">
-        <span class="pmc-lbl">Highlights &amp; wins</span>
+        <span class="pmc-lbl">What went well</span>
         <ul class="pmc-list pmc-ok">${positives.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
       </div>
       <div class="pmc-sec">
-        <span class="pmc-lbl">Focus fixes</span>
+        <span class="pmc-lbl">Fix next</span>
         ${fixes.length
           ? `<ul class="pmc-list pmc-fix">${fixes.map((w) => `<li><strong>${esc(w.title)}</strong> <span class="meta-text">${esc(w.metric)}</span></li>`).join("")}</ul>`
-          : `<div class="meta-text">No major leaks flagged in this match.</div>`}
+          : `<div class="meta-text">Nothing big to fix in this match.</div>`}
       </div>
       <div class="pmc-actions">
         <button class="btn btn-primary btn-sm" type="button" data-open-clipper="${esc(detail.match_id)}">${clipperFound ? "Open in ClipSharp ↗" : "Get ClipSharp ↗"}</button>
@@ -1009,7 +1011,7 @@ function renderLiveStatusCard() {
     const items = Array.isArray(d.issues) && d.issues.length
       ? `<ul class="live-status-list">${d.issues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
       : "";
-    const tip = d.tip ? `<div class="live-round-tip"><strong>ACTION:</strong> ${esc(d.tip)}</div>` : "";
+    const tip = d.tip ? `<div class="live-round-tip"><strong>Next time:</strong> ${esc(d.tip)}</div>` : "";
     card.innerHTML = `
       <div class="live-status-head">
         <div class="bar-group">
@@ -1025,7 +1027,7 @@ function renderLiveStatusCard() {
         <span>Cash <strong>$${d.money ?? 0}</strong></span>
         <span>Bonus <strong>+$${d.next_loss_bonus ?? 1400}</strong></span>
         <span>Next round <strong>$${d.projected_next_cash ?? 0}</strong></span>
-        <span>Forecast <strong>${esc(d.next_buy_forecast || "")}</strong></span>
+        <span>Next buy <strong>${esc(d.next_buy_forecast || "")}</strong></span>
       </div>
       ${d.headline ? `<div style="font-size:12px;font-weight:600;">${esc(d.headline)}</div>` : ""}
       ${items}
@@ -1069,12 +1071,12 @@ function renderLiveFeed() {
     const utilDeaths = recent.filter((rd) => rd.died && (rd.issues || []).some((x) => /unused|nade|flash|smoke/i.test(x))).length;
     const reloadDeaths = recent.filter((rd) => rd.died && (rd.issues || []).some((x) => /reload/i.test(x))).length;
     const alerts = [];
-    if (lossStreak >= 3) alerts.push(`Loss streak (${lossStreak}R). Slow down and call a default or eco reset.`);
-    if (utilDeaths >= 2) alerts.push(`${utilDeaths} of last ${recent.length} rounds ended with unused util. Throw early delay nades.`);
-    if (reloadDeaths >= 2) alerts.push(`${reloadDeaths} recent reload deaths. Only reload behind cover.`);
+    if (lossStreak >= 3) alerts.push(`${lossStreak} losses in a row. Slow down and call a default, or save.`);
+    if (utilDeaths >= 2) alerts.push(`You died with grenades in ${utilDeaths} of the last ${recent.length} rounds. Throw them early.`);
+    if (reloadDeaths >= 2) alerts.push(`You died reloading ${reloadDeaths} times lately. Reload behind cover.`);
     if (alerts.length) {
       tiltBanner.classList.remove("hidden");
-      tiltBanner.innerHTML = `<strong>LIVE GUARD:</strong> ${esc(alerts.join(" · "))}`;
+      tiltBanner.innerHTML = `<strong>THIS MATCH:</strong> ${esc(alerts.join(" · "))}`;
     } else {
       tiltBanner.classList.add("hidden");
     }
@@ -1082,7 +1084,7 @@ function renderLiveFeed() {
 
   if (!feed) return;
   if (!list.length) {
-    feed.innerHTML = `<div class="view-empty-hint">Waiting for CS2 rounds via GSI (port 30078). Round mistakes appear here as each round ends.</div>`;
+    feed.innerHTML = `<div class="view-empty-hint">Waiting for a match. Each round shows up here when it ends.</div>`;
     return;
   }
   feed.innerHTML = list.slice().reverse().map((rd) => {
@@ -1091,7 +1093,7 @@ function renderLiveFeed() {
     const issues = Array.isArray(rd.issues) && rd.issues.length > 0
       ? `<ul class="live-round-issues">${rd.issues.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
       : `<div class="meta-text">${esc(rd.headline)}</div>`;
-    const tip = rd.tip ? `<div class="live-round-tip"><strong>ACTION:</strong> ${esc(rd.tip)}</div>` : "";
+    const tip = rd.tip ? `<div class="live-round-tip"><strong>Next time:</strong> ${esc(rd.tip)}</div>` : "";
     return `<div class="live-round-row ${sev}">
       <div class="live-round-head">
         <span class="live-round-title ${sev}">ROUND ${rd.round} · ${outcome}${rd.map ? ` · ${esc(String(rd.map).replace(/^(de|cs)_/, ""))}` : ""}</span>
@@ -1108,11 +1110,11 @@ function applyOverlayState(st) {
   state.overlayState = st;
   if (state.coachData?.report) renderHomeHub(state.coachData.report);
   const toggleBtn = $("btn-overlay-toggle");
-  if (toggleBtn) toggleBtn.textContent = `Overlay: ${st.overlay_enabled ? "ON" : "OFF"}`;
+  if (toggleBtn) toggleBtn.textContent = `Overlay: ${st.overlay_enabled ? "on" : "off"}`;
   const tipBtn = $("btn-freezetime-tip-toggle");
   if (tipBtn) {
     const tipOn = st.freezetime_tip_enabled !== false;
-    tipBtn.textContent = `Tips: ${tipOn ? "ON" : "OFF"}`;
+    tipBtn.textContent = `Tips: ${tipOn ? "on" : "off"}`;
     tipBtn.classList.toggle("btn-primary", tipOn);
   }
   const hkDet = $("ov-hotkey-detail");
@@ -1122,19 +1124,19 @@ function applyOverlayState(st) {
     hkDet.classList.remove("st-ok", "st-err");
     if (hkStatus === "active") {
       hkDet.textContent = `${hkText} (active)`;
-      hkDet.title = `Global toggle shortcut active: ${hkText}`;
+      hkDet.title = `Press ${hkText} in game to show or hide the overlay`;
       hkDet.classList.add("st-ok");
     } else if (hkStatus === "conflict") {
       hkDet.textContent = `${hkText} (in use)`;
-      hkDet.title = `Another app already registered ${hkText}.`;
+      hkDet.title = `Another app is already using ${hkText}.`;
       hkDet.classList.add("st-err");
     } else if (hkStatus === "invalid") {
       hkDet.textContent = `${hkText || "?"} (invalid)`;
-      hkDet.title = `Could not parse overlay_hotkey in settings.json.`;
+      hkDet.title = `The shortcut in settings.json (overlay_hotkey) isn't valid.`;
       hkDet.classList.add("st-err");
     } else {
       hkDet.textContent = "Off";
-      hkDet.title = "Global overlay hotkey disabled.";
+      hkDet.title = "No overlay shortcut set.";
     }
   }
   const cornerSel = $("sel-overlay-corner");
@@ -1145,10 +1147,10 @@ function applyOverlayState(st) {
   if (dot) dot.classList.toggle("on", Boolean(st.gsi_running && st.gsi_cfg_installed));
   const gsiMapShort = st.gsi_map ? String(st.gsi_map).replace(/^(de|cs)_/, "") : "";
   const gsiLabel = st.gsi_error
-    ? `Live sync: ${st.gsi_error}`
+    ? `CS2: ${st.gsi_error}`
     : st.gsi_running
-      ? (gsiMapShort ? `In match · ${gsiMapShort}` : "Live sync ready")
-      : "Live sync off";
+      ? (gsiMapShort ? `In match · ${gsiMapShort}` : "Ready for CS2")
+      : "CS2 sync off";
   if (txt) txt.textContent = gsiLabel;
 
   const aiDot = $("autoimport-status-dot");
@@ -1156,21 +1158,21 @@ function applyOverlayState(st) {
   const aiPill = $("autoimport-status-pill");
   if (aiDot) aiDot.classList.toggle("on", Boolean(st.auto_import_active));
   const aiLabel = st.clipper_detected
-    ? "Clipper active"
+    ? "ClipSharp imports demos"
     : !st.auto_import_enabled
       ? "Auto-import off"
       : st.auto_import_active
-        ? `Auto-import (${st.auto_import_count} added)`
-        : "Auto-import ready";
+        ? `Auto-import on · ${st.auto_import_count} added`
+        : "Auto-import on";
   if (aiTxt) aiTxt.textContent = aiLabel;
   if (aiPill && st.backup_dir) {
     aiPill.title = st.clipper_detected
-      ? `Paused because ClipSharp is present (${st.clipper_reason}). Clipper owns demo archiving.`
-      : `Watching CS2 replays/ and backing up to ${st.backup_dir}`;
+      ? `Off because ClipSharp is installed and handles your demos (${st.clipper_reason}).`
+      : `New demos from CS2 are backed up to ${st.backup_dir}`;
   }
 
   const aiDet = $("ov-autoimport-detail");
-  if (aiDet) aiDet.textContent = st.clipper_detected ? `Paused (ClipSharp detected: ${st.clipper_reason})` : aiLabel;
+  if (aiDet) aiDet.textContent = st.clipper_detected ? "Off: ClipSharp handles your demos" : aiLabel;
   const bkpDir = $("ov-backup-dir");
   if (bkpDir) bkpDir.textContent = st.backup_dir || "—";
   const gsiDet = $("ov-gsi-detail");
@@ -1184,13 +1186,15 @@ function applyOverlayState(st) {
       const monPart = `${di.monitor_width}x${di.monitor_height} @ ${dpiPct}%`;
       const csPart = di.cs2_detected
         ? `CS2 ${di.viewport_width}x${di.viewport_height}${di.aspect_label ? ` (${di.aspect_label})` : ""}`
-        : (di.cs2_video_res ? `CS2 cfg ${di.cs2_video_res}` : "Monitor fallback");
-      const zonePart = di.resolved_zone ? ` · ${di.resolved_zone}` : "";
+        : (di.cs2_video_res ? `CS2 set to ${di.cs2_video_res}` : "CS2 not running");
+      const zoneNames = { "top-split": "both sides", "top-right-compact": "one panel, right", "top-left": "one panel, left" };
+      const zone = di.resolved_zone ? zoneNames[di.resolved_zone] || "side card" : "";
+      const zonePart = zone ? ` · ${zone}` : "";
       dispDet.textContent = `${monPart} · ${csPart}${zonePart}`;
-      dispDet.title = `Monitor: ${monPart} | ${csPart} | Safe-zone: ${di.resolved_zone || "auto"} | Overlay scale: ${(di.effective_scale ?? 1).toFixed(2)}x${di.shifted_for_safety ? " (shifted for safety)" : ""}`;
+      dispDet.title = `Monitor ${monPart}. ${csPart}. Overlay: ${zone || "automatic"}, size ${(di.effective_scale ?? 1).toFixed(2)}x.${di.shifted_for_safety ? " Moved to stay clear of the HUD." : ""}`;
     } else {
       dispDet.textContent = "—";
-      dispDet.title = "Display and CS2 viewport info";
+      dispDet.title = "Your screen and CS2 resolution";
     }
   }
 }
@@ -1306,9 +1310,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (res?.action === "launched") {
           toast(res.demo_found ? "Opened demo in ClipSharp." : "Launched ClipSharp.", 3200, "ok");
         } else {
-          toast("ClipSharp is not installed. Opened GitHub page.", 3200);
+          toast("ClipSharp isn't installed, so its GitHub page is open.", 3200);
         }
-      }).catch((err) => toast(`Clipper error: ${err.message}`, 4000, "err"));
+      }).catch((err) => toast(`ClipSharp didn't open: ${err.message}`, 4000, "err"));
       return;
     }
     const openLink = e.target.closest("[data-open-url]");
@@ -1375,12 +1379,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-overlay-toggle")?.addEventListener("click", async () => {
     const st = await ipc("coach.overlay.toggle");
     applyOverlayState(st);
-    toast(`End-of-round overlay ${st.overlay_enabled ? "enabled" : "disabled"}.`);
+    toast(`Overlay ${st.overlay_enabled ? "on" : "off"}.`);
   });
   $("btn-freezetime-tip-toggle")?.addEventListener("click", async () => {
     const st = await ipc("coach.freezetime_tip.toggle");
     applyOverlayState(st);
-    toast(`Freezetime tips ${st.freezetime_tip_enabled ? "enabled" : "disabled"}.`);
+    toast(`Tips ${st.freezetime_tip_enabled ? "on" : "off"}.`);
   });
   $("sel-overlay-corner")?.addEventListener("change", async (e) => {
     const st = await ipc("coach.overlay.corner", { corner: e.target.value });
@@ -1398,13 +1402,13 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.textContent = "Scanning…";
     try {
       const res = await ipc("coach.archive.scan");
-      toast(res.message || "Archive scan finished.", 4000, res.ok ? "ok" : "err");
+      toast(res.message || "Scan finished.", 4000, res.ok ? "ok" : "err");
       await refreshCoach();
     } catch (err) {
-      toast(`Scan error: ${err.message}`, 4500, "err");
+      toast(`Scan failed: ${err.message}`, 4500, "err");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Scan Archive";
+      btn.textContent = "Scan demos";
     }
   });
 
