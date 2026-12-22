@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/badge/exe-20.7%20MB%20(AOT)-10b981?style=flat-square&labelColor=0b0e14" alt="EXE Size" />
     <img src="https://img.shields.io/badge/runtime-none-10b981?style=flat-square&labelColor=0b0e14" alt="Runtime" />
     <img src="https://img.shields.io/badge/footprint-%3C21%20MB%20%7C%20~60--90%20MB%20RAM-10b981?style=flat-square&labelColor=0b0e14" alt="Footprint" />
-    <img src="https://img.shields.io/badge/tests-562%20passing-38bdf8?style=flat-square&labelColor=0b0e14" alt="Tests" />
+    <img src="https://img.shields.io/badge/tests-570%20passing-38bdf8?style=flat-square&labelColor=0b0e14" alt="Tests" />
     <img src="https://img.shields.io/badge/overlay-VAC--safe%20GSI-38bdf8?style=flat-square&labelColor=0b0e14" alt="Overlay" />
     <img src="https://img.shields.io/badge/license-MIT-94a3b8?style=flat-square&labelColor=0b0e14" alt="License" />
   </p>
@@ -96,7 +96,7 @@ The in-game overlay is a standalone click-through Win32 `WS_POPUP` window (`WS_E
 Requires Windows 10/11 (x64), .NET 10 SDK, Node.js (for JS tests), and Visual Studio Build Tools (C++ Desktop workload) for Native AOT:
 
 ```powershell
-# Run all 554 C# unit tests
+# Run all 562 C# unit tests
 dotnet test CoachSharp.slnx --nologo -v minimal
 
 # Run JS physics/rank tests and 10-viewport responsive audit
