@@ -209,7 +209,7 @@ internal static class SuiteBridge
     {
         try
         {
-            if (EventWaitHandle.TryOpenExisting(eventName, out var evt))
+            if (OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(eventName, out var evt))
             {
                 using (evt) evt.Set();
             }

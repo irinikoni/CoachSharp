@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Linux build of the Windows app: same pages and message handling, shown in the system's WebKitGTK. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>CoachSharp.Linux</RootNamespace>
+    <AssemblyName>CoachSharp</AssemblyName>
+    <Version>1.0.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StripSymbols>true</StripSymbols>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CoachSharp.Core\CoachSharp.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Platform-neutral parts of the Windows app, compiled from the same files -->
+    <Compile Include="..\CoachSharp.App\ClipperPresenceDetector.cs;..\CoachSharp.App\CoachIpcHandler.cs;..\CoachSharp.App\CoachSettings.cs;..\CoachSharp.App\LiveEvents.cs;..\CoachSharp.App\LocalDemoWatcherService.cs;..\CoachSharp.App\MemoryTrim.cs;..\CoachSharp.App\OverlaySamples.cs;..\CoachSharp.App\SafeLog.cs;..\CoachSharp.App\SuiteBridge.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="..\CoachSharp.App\wwwroot\**\*">
+      <LogicalName>wwwroot/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="bridge.js">
+      <LogicalName>bridge.js</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

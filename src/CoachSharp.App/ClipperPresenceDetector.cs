@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace CoachSharp.App;
@@ -79,9 +80,10 @@ internal static class ClipperPresenceDetector
         catch { }
 
         // 6. Registered Windows Uninstall entry (HKCU / HKLM)
-        if (HasUninstallEntry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
+        if (OperatingSystem.IsWindows() &&
+            (HasUninstallEntry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
             HasUninstallEntry(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
-            HasUninstallEntry(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"))
+            HasUninstallEntry(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")))
         {
             return new(true, "installed (Registry)");
         }
@@ -145,6 +147,7 @@ internal static class ClipperPresenceDetector
         }
 
         // 3. Registry Uninstall InstallLocation / DisplayIcon
+        if (!OperatingSystem.IsWindows()) return null;
         foreach (var (root, subPath) in new[]
         {
             (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -159,6 +162,7 @@ internal static class ClipperPresenceDetector
         return null;
     }
 
+    [SupportedOSPlatform("windows")]
     private static string? FindExeInUninstall(RegistryKey root, string subPath)
     {
         try
@@ -193,6 +197,7 @@ internal static class ClipperPresenceDetector
         return null;
     }
 
+    [SupportedOSPlatform("windows")]
     private static bool HasUninstallEntry(RegistryKey root, string subPath)
     {
         try

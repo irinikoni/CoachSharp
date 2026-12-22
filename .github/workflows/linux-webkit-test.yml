@@ -1,0 +1,29 @@
+name: linux-webkit-test
+
+# Trial only: runs the WebKitGTK build on Ubuntu and commits screenshots and the log back to the branch.
+on:
+  push:
+    branches: [linux-webkit-test]
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 xvfb xauth xdotool imagemagick
+      - run: bash ci/shots.sh
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ci/out
+          git commit -m "Linux screenshots" && git push
