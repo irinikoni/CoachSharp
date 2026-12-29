@@ -20,7 +20,10 @@ public sealed class CoachAppSettings
     [JsonPropertyName("win_w")] public int WinW { get; set; } = 1240;
     [JsonPropertyName("win_h")] public int WinH { get; set; } = 820;
     [JsonPropertyName("auto_import_enabled")] public bool AutoImportEnabled { get; set; } = true;
+    [JsonPropertyName("backup_demos_enabled")] public bool BackupDemosEnabled { get; set; } = true;
     [JsonPropertyName("backup_demos_dir")] public string BackupDemosDir { get; set; } = "";
+    [JsonPropertyName("csgo_dir_override")] public string CsgoDirOverride { get; set; } = "";
+    [JsonPropertyName("launch_on_boot")] public bool LaunchOnBoot { get; set; }
 }
 
 public sealed record CoachDisplayInfoDto(
@@ -64,7 +67,6 @@ public sealed record CoachScanResultDto(
     [property: JsonPropertyName("scanned")] int Scanned,
     [property: JsonPropertyName("skipped")] int Skipped,
     [property: JsonPropertyName("failed")] int Failed,
-    [property: JsonPropertyName("archive_dir")] string ArchiveDir,
     [property: JsonPropertyName("message")] string Message);
 
 public sealed record CoachLiveRoundDto(
@@ -74,7 +76,7 @@ public sealed record CoachLiveRoundDto(
     [property: JsonPropertyName("won")] bool? Won,
     [property: JsonPropertyName("kills")] int Kills,
     [property: JsonPropertyName("headshots")] int Headshots,
-    [property: JsonPropertyName("damage")] int Damage,
+    [property: JsonPropertyName("damage")] int? Damage,
     [property: JsonPropertyName("died")] bool Died,
     [property: JsonPropertyName("severity")] string Severity,
     [property: JsonPropertyName("headline")] string Headline,
@@ -104,7 +106,7 @@ public sealed record CoachLiveDeathDto(
     [property: JsonPropertyName("map")] string Map,
     [property: JsonPropertyName("team")] string Team,
     [property: JsonPropertyName("kills")] int Kills,
-    [property: JsonPropertyName("damage")] int Damage,
+    [property: JsonPropertyName("damage")] int? Damage,
     [property: JsonPropertyName("money")] int Money,
     [property: JsonPropertyName("loss_streak")] int LossStreak,
     [property: JsonPropertyName("next_loss_bonus")] int NextLossBonus,
@@ -128,9 +130,26 @@ public sealed record CoachLiveDeathDto(
 [JsonSerializable(typeof(SuiteActionDto))]
 public sealed partial class CoachJsonContext : JsonSerializerContext;
 
+internal sealed record OverlayDisplaySnapshot(
+    int MonitorWidth,
+    int MonitorHeight,
+    double DpiScale,
+    int DpiPct,
+    bool Cs2Detected,
+    int ViewportWidth,
+    int ViewportHeight,
+    string AspectLabel,
+    string ResolvedZone,
+    double EffectiveScale,
+    bool ShiftedForSafety,
+    string? Cs2VideoRes);
+
 internal static class CoachPaths
 {
     private static readonly object SettingsLock = new();
+
+    /// <summary>The CS2 folder picked in Settings, or empty to find it through Steam.</summary>
+    public static string CsgoDirOverride { get; private set; } = "";
 
     public static string GetCoachDataDir()
     {
@@ -154,8 +173,10 @@ internal static class CoachPaths
         var clipperDb = Path.Combine(SteamEnvironment.GetAppDataDir(create: false), "matches.db");
         if (File.Exists(clipperDb) || File.Exists(GetSharedClipperSettingsPath()))
             return clipperDb;
-        return Path.Combine(GetCoachDataDir(), "matches.db");
+        return GetOwnLedgerDbPath();
     }
+
+    public static string GetOwnLedgerDbPath() => Path.Combine(GetCoachDataDir(), "matches.db");
 
     public static string GetBackupDemosDir(CoachAppSettings settings) =>
         !string.IsNullOrWhiteSpace(settings.BackupDemosDir)
@@ -167,9 +188,9 @@ internal static class CoachPaths
 
     public static CoachAppSettings LoadSettings()
     {
+        var p = GetSettingsPath();
         try
         {
-            var p = GetSettingsPath();
             if (File.Exists(p))
             {
                 var json = File.ReadAllText(p);
@@ -177,11 +198,17 @@ internal static class CoachPaths
                 if (s != null)
                 {
                     if (string.IsNullOrWhiteSpace(s.GsiToken)) s.GsiToken = Cs2GsiListener.GenerateAuthToken();
+                    CsgoDirOverride = s.CsgoDirOverride ?? "";
                     return s;
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            // Keep the unreadable file: saving the defaults below would otherwise destroy it.
+            SafeLog.Warn($"settings.json couldn't be read, using defaults: {ex.Message}");
+            try { File.Copy(p, p + ".bad", overwrite: true); } catch { }
+        }
         var def = new CoachAppSettings { GsiToken = Cs2GsiListener.GenerateAuthToken() };
         SaveSettings(def);
         return def;
@@ -191,6 +218,7 @@ internal static class CoachPaths
     {
         lock (SettingsLock)
         {
+            CsgoDirOverride = s.CsgoDirOverride ?? "";
             string? tmp = null;
             try
             {

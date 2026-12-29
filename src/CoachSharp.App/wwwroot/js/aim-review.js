@@ -64,7 +64,7 @@ function aimShotsSvg(shots, numbered) {
 function aimTakenSvg(hits) {
   const parts = aimCountParts(hits);
   const max = Math.max(1, ...AIM_PART_KEYS.map((p) => parts[p].hits));
-  const style = (p) => (parts[p].hits ? `style="fill:var(--err);fill-opacity:${(0.25 + 0.65 * parts[p].hits / max).toFixed(2)}"` : "");
+  const style = (p) => (parts[p].hits ? `style="fill:var(--bad);fill-opacity:${(0.25 + 0.65 * parts[p].hits / max).toFixed(2)}"` : "");
   const label = `Hits you took: ${AIM_PART_KEYS.filter((p) => parts[p].hits).map((p) => `${p} ${parts[p].hits}`).join(", ") || "none"}`;
   return aimBodySvg("taken", label, style, "", "-32 -80 64 86");
 }
@@ -74,7 +74,7 @@ function aimPartsList(hits) {
   const total = hits.length;
   if (!total) return `<div class="meta-text">None recorded.</div>`;
   return `<ul class="aim-parts">${AIM_PART_KEYS.filter((p) => parts[p].hits).map((p) =>
-    `<li><span>${AIM_PART_LABELS[p]}</span><span class="mono">${parts[p].hits} <span class="meta-text">(${Math.round(parts[p].hits * 100 / total)}%)</span></span><span class="mono meta-text">${parts[p].damage} dmg</span></li>`).join("")}</ul>`;
+    `<li><span>${AIM_PART_LABELS[p]}</span><span class="num">${parts[p].hits} <span class="meta-text">(${Math.round(parts[p].hits * 100 / total)}%)</span></span></li>`).join("")}</ul>`;
 }
 
 function aimMissList(shots) {
@@ -85,22 +85,22 @@ function aimMissList(shots) {
   rows.push(["On target, moving", misses.filter((s) => s.c === "m").length]);
   rows.push(["On target, spread or cover", misses.filter((s) => s.c === "s").length]);
   return `<ul class="aim-parts">${rows.filter(([, n]) => n).map(([l, n]) =>
-    `<li><span>${l}</span><span class="mono">${n} <span class="meta-text">(${Math.round(n * 100 / misses.length)}%)</span></span></li>`).join("")}</ul>`;
+    `<li><span>${l}</span><span class="num">${n} <span class="meta-text">(${Math.round(n * 100 / misses.length)}%)</span></span></li>`).join("")}</ul>`;
 }
 
 function aimFightRow(f, idx) {
   const hits = f.sh.filter((s) => s.h).length;
   const taken = Math.min(100, f.ht.reduce((sum, h) => sum + h.d, 0));
-  const res = f.k && f.x ? ["TRADED", "warn"] : f.k ? ["KILL", "ok"] : f.x ? ["DIED", "err"] : ["", ""];
+  const res = f.k && f.x ? ["Traded", "warn"] : f.k ? ["Kill", "good"] : f.x ? ["Died", "bad"] : ["", ""];
   const wpn = typeof csWeaponName === "function" && f.w ? csWeaponName(f.w) : f.w || "";
   const ewpn = typeof csWeaponName === "function" && f.ew ? csWeaponName(f.ew) : f.ew || "";
-  return `<button type="button" class="aim-fight ${res[1]}" data-aim-fight="${idx}" aria-pressed="false">
-    <span class="mono">R${f.r}</span>
-    <span class="aim-fight-who">${esc(f.en || "Enemy")}<span class="meta-text">${ewpn ? ` · ${esc(ewpn)}` : ""}</span></span>
-    <span class="meta-text">${esc(wpn)}${f.dm ? ` · ${f.dm}m` : ""}</span>
-    <span class="mono">${f.sh.length ? `${hits}/${f.sh.length} hit` : "no shot"}</span>
-    <span class="mono meta-text">${taken ? `-${taken} HP` : ""}</span>
-    <span class="aim-fight-res">${res[0]}</span>
+  return `<button type="button" class="aim-fight" data-aim-fight="${idx}" aria-pressed="false">
+    <span class="num">Round ${f.r}</span>
+    <span class="aim-fight-who">${esc(f.en || "Enemy")}<span class="meta-text">${ewpn ? `, ${esc(ewpn)}` : ""}</span></span>
+    <span class="meta-text">${esc(wpn)}${f.dm ? `, ${f.dm} m` : ""}</span>
+    <span class="num">${f.sh.length ? `${hits} of ${f.sh.length} hit` : "No shot"}</span>
+    <span class="num meta-text">${taken ? `-${taken} HP` : ""}</span>
+    <span class="aim-fight-res ${res[1]}">${res[0]}</span>
   </button>`;
 }
 
@@ -108,28 +108,25 @@ function aimSummaryText(aim) {
   const misses = aim.first.misses + aim.spray.misses;
   const shots = aim.first.shots + aim.spray.shots;
   if (!shots) return "";
-  const pct = (h, n) => (n ? `${Math.round(h * 100 / n)}%` : "—");
-  return `<strong class="mono">${shots - misses}/${shots}</strong> bullets hit · bullets 1-3 <strong class="mono">${pct(aim.first.hits, aim.first.shots)}</strong> · after that <strong class="mono">${pct(aim.spray.hits, aim.spray.shots)}</strong>`;
+  const pct = (h, n) => (n ? `${Math.round(h * 100 / n)}%` : "–");
+  return `<strong>${shots - misses} of ${shots}</strong> bullets hit. Bullets 1 to 3: <strong>${pct(aim.first.hits, aim.first.shots)}</strong>. After that: <strong>${pct(aim.spray.hits, aim.spray.shots)}</strong>`;
 }
 
 function renderAimReview(aim) {
   if (!aim) {
-    return `<div class="drawer-section"><div class="drawer-sec-title">Where your shots landed</div>
-      <div class="meta-text">This match has no shot data yet. Click Scan demos to add it.</div></div>`;
+    return `<div class="section"><div class="section-head"><h2>Where your shots landed</h2></div>
+      <p class="meta-text">This match was added before shot maps existed. <button class="link-btn" type="button" data-open-settings="set-matches">Read your demos again</button> to get them.</p></div>`;
   }
   if (!aim.fights.length) return "";
-  const finding = aim.finding ? `<div class="live-round-tip"><strong>Pattern:</strong> ${esc(aim.finding)}</div>` : "";
-  return `<div class="drawer-section" id="aim-review">
-    <div class="drawer-sec-title">Where your shots landed</div>
-    <div class="aim-summary">${aimSummaryText(aim)}</div>
+  const finding = aim.finding ? `<p class="warn">${esc(aim.finding)}</p>` : "";
+  const filter = (id, label) => `<button type="button" class="choice" data-aim-filter="${id}">${label}</button>`;
+  return `<div class="section" id="aim-review">
+    <div class="section-head"><h2>Where your shots landed</h2></div>
+    <p>${aimSummaryText(aim)}</p>
     ${finding}
     <div id="aim-view"></div>
-    <div class="aim-filter" role="group" aria-label="Fights to list">
-      <button type="button" class="btn btn-sm" data-aim-filter="died">Deaths</button>
-      <button type="button" class="btn btn-sm" data-aim-filter="killed">Kills</button>
-      <button type="button" class="btn btn-sm" data-aim-filter="all">All fights</button>
-      <span class="meta-text">Pick a fight to see each bullet. Miss directions are estimates.</span>
-    </div>
+    <div class="aim-filter" role="group" aria-label="Fights to list">${filter("died", "Deaths")}${filter("killed", "Kills")}${filter("all", "All fights")}
+      <span class="meta-text">Pick a fight to see each bullet. Miss directions are estimates.</span></div>
     <div class="aim-fights" id="aim-fights"></div>
   </div>`;
 }
@@ -154,11 +151,11 @@ function bindAimReview(root, aim) {
         <div><figure><figcaption>Where you got hit</figcaption>${aimTakenSvg(taken)}</figure>
         <div class="aim-sub">Hits taken</div>${aimPartsList(taken)}</div>
       </div>
-      ${f ? `<ol class="aim-bullets">${f.sh.map((s) => `<li class="${s.h ? "hit" : "miss"}"><span class="mono">${s.i}</span>${esc(aimShotText(s))}</li>`).join("")}</ol>
-        <button type="button" class="btn-ghost" data-aim-clear>Show whole match</button>` : ""}`;
+      ${f ? `<ol class="aim-bullets">${f.sh.map((s) => `<li class="${s.h ? "hit" : "miss"}"><span class="num">${s.i}</span>${esc(aimShotText(s))}</li>`).join("")}</ol>
+        <button type="button" class="link-btn" data-aim-clear>Show whole match</button>` : ""}`;
     view.querySelector("[data-aim-clear]")?.addEventListener("click", () => { picked = -1; draw(); });
     box.querySelectorAll("[data-aim-filter]").forEach((b) => {
-      b.classList.toggle("is-active", b.dataset.aimFilter === filter);
+      b.classList.toggle("active", b.dataset.aimFilter === filter);
       b.setAttribute("aria-pressed", String(b.dataset.aimFilter === filter));
     });
     list.querySelectorAll("[data-aim-fight]").forEach((b) => {

@@ -22,9 +22,9 @@ test("bullets are described in words", () => {
 });
 
 test("old matches ask for a rescan, and enemy names are escaped", () => {
-  assert.match(renderAimReview(null), /Scan demos/);
+  assert.match(renderAimReview(null), /Read your demos again/);
   const row = aimFightRow({ r: 1, en: "<b>x", w: "ak47", ew: "awp", dm: 20, k: false, x: true, sh: [], ht: [{ h: 1, d: 440 }] }, 0);
   assert.ok(!row.includes("<b>"));
-  assert.match(row, /no shot/);
+  assert.match(row, /No shot/);
   assert.match(row, /-100 HP/);
 });

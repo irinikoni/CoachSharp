@@ -10,7 +10,7 @@ public sealed record GsiRoundFeedback(
     bool? Won,
     int Kills,
     int Headshots,
-    int Damage,
+    int? Damage, // null when CS2 does not send it
     bool Died,
     string Severity, // "ok", "warn", "err"
     string Headline,
@@ -51,7 +51,7 @@ public sealed record GsiPostDeathSummary(
     string MapName,
     string Team,
     int Kills,
-    int Damage,
+    int? Damage, // null when CS2 does not send it
     int Money,
     int LossStreak,
     int NextLossBonus,
@@ -121,7 +121,8 @@ public sealed class GsiRoundCoach
     private bool _defuseKit;
     private int _roundKills;
     private int _roundKillHs;
-    private int _roundDmg;
+    private int? _roundDmg; // CS2 leaves round_totaldmg out, so "no damage" and "unknown" must stay apart
+    private string _localSid = ""; // who plays here, for configs that did not ask CS2 for "provider"
     private int _lastMoney;
     private int _lastFlashed;
     private int _lastHealth = 100;
@@ -268,9 +269,12 @@ public sealed class GsiRoundCoach
                 if (root.TryGetProperty("player", out var pEl) && pEl.ValueKind == JsonValueKind.Object)
                 {
                     var playerSid = GetString(pEl, "steamid");
-                    bool isLocalPlayer = string.IsNullOrWhiteSpace(providerSid) ||
-                                         string.IsNullOrWhiteSpace(playerSid) ||
-                                         string.Equals(providerSid.Trim(), playerSid.Trim(), StringComparison.Ordinal);
+                    // After you die, CS2 sends the numbers of whoever you watch. In freezetime everyone is alive, so that is you.
+                    if (!string.IsNullOrWhiteSpace(providerSid)) _localSid = providerSid.Trim();
+                    else if (roundPhase == "freezetime" && !string.IsNullOrWhiteSpace(playerSid)) _localSid = playerSid.Trim();
+                    bool isLocalPlayer = _localSid.Length > 0 && !string.IsNullOrWhiteSpace(playerSid)
+                        ? string.Equals(_localSid, playerSid.Trim(), StringComparison.Ordinal)
+                        : !_died;
 
                     if (isLocalPlayer)
                     {
@@ -291,7 +295,7 @@ public sealed class GsiRoundCoach
                             int eqVal = GetInt(st, "equip_value", _equipValue);
                             int rKills = GetInt(st, "round_kills", _roundKills);
                             int rKillHs = GetInt(st, "round_killhs", _roundKillHs);
-                            int rDmg = GetInt(st, "round_totaldmg", _roundDmg);
+                            int rDmg = GetInt(st, "round_totaldmg", -1);
 
                             if (roundPhase == "freezetime")
                             {
@@ -335,7 +339,7 @@ public sealed class GsiRoundCoach
 
                             if (rKills > _roundKills) _roundKills = rKills;
                             if (rKillHs > _roundKillHs) _roundKillHs = rKillHs;
-                            if (rDmg > _roundDmg) _roundDmg = rDmg;
+                            if (rDmg > (_roundDmg ?? -1)) _roundDmg = rDmg;
                             _lastMoney = money;
 
                             // Parse weapons BEFORE evaluating death snapshot, and NEVER wipe _unusedUtil on a 0-HP death packet
@@ -356,7 +360,7 @@ public sealed class GsiRoundCoach
                                 _deathUnusedUtilValue = _unusedUtil.Sum(u => u.Cost);
                                 _deathUnusedUtilNames = string.Join(", ", _unusedUtil.Select(u => u.Name));
 
-                                int deathRound = mapRound >= 0 ? (mapRound == 0 ? 1 : mapRound) : Math.Max(1, _currentRound);
+                                int deathRound = Math.Max(0, _currentRound) + 1; // CS2 counts from 0 until the round is over
                                 emitDeath = BuildPostDeathSummary(deathRound, money, mapRound >= 0 ? mapRound : _currentRound);
                                 LastDeathSummary = emitDeath;
                             }
@@ -414,7 +418,7 @@ public sealed class GsiRoundCoach
                 // Transition: live -> over (emit end-of-round coaching card)
                 if (roundPhase == "over" && _lastRoundPhase != "over" && _sawLiveThisRound)
                 {
-                    int displayRound = (mapRound >= 0 ? mapRound : Math.Max(0, _currentRound));
+                    int displayRound = Math.Max(0, _currentRound) + 1;
                     if (displayRound != _lastProcessedOverRound)
                     {
                         _lastProcessedOverRound = displayRound;
@@ -572,7 +576,7 @@ public sealed class GsiRoundCoach
 
     private (GsiBuyPhaseAdvice Advice, string Signature) BuildBuyAdvice(int mapRound)
     {
-        int roundDisplay = mapRound == 0 ? 1 : Math.Max(1, mapRound);
+        int roundDisplay = mapRound + 1;
         int startWealth = Math.Max(0, _freezetimeStartWealth);
         bool isPistolRound = (mapRound == 0 || mapRound == 12) ||
                              ((mapRound == 1 || mapRound == 13) && startWealth <= 1000 && _buyMoney <= 800);
@@ -793,7 +797,7 @@ public sealed class GsiRoundCoach
             issues.Add($"{_deathUnusedUtilCount} unused grenades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
             tip ??= "Throw a grenade before you take a fight.";
         }
-        else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg < 25)
+        else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg is null or < 25)
         {
             issues.Add($"Left 1 grenade unused ({_deathUnusedUtilNames})");
         }
@@ -816,7 +820,7 @@ public sealed class GsiRoundCoach
         {
             severity = "ok";
             headline = _roundKills >= 1
-                ? $"Got {_roundKills}K and {_roundDmg} damage first"
+                ? $"Got {KillsAndDamage()} first"
                 : $"No mistake found. {nextBuyForecast}";
         }
         else
@@ -846,6 +850,9 @@ public sealed class GsiRoundCoach
             CashIfWon: cashCarries ? RoundEconomy.Add(money, RoundEconomy.WinAward) : null,
             HalfEnds: halfEnds);
     }
+
+    private string KillsAndDamage() =>
+        (_roundKills == 1 ? "1 kill" : $"{_roundKills} kills") + (_roundDmg is int dmg ? $", {dmg} damage" : "");
 
     private static string ClassifyBadHeldItem(string type, string name)
     {
@@ -893,7 +900,7 @@ public sealed class GsiRoundCoach
                 issues.Add($"{_deathUnusedUtilCount} unused grenades (${_deathUnusedUtilValue}): {_deathUnusedUtilNames}");
                 tip ??= "Throw a grenade before you take a fight.";
             }
-            else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg < 25)
+            else if (_deathUnusedUtilCount == 1 && _roundKills == 0 && _roundDmg is null or < 25)
             {
                 issues.Add($"Left 1 grenade unused ({_deathUnusedUtilNames})");
             }
@@ -937,7 +944,7 @@ public sealed class GsiRoundCoach
             if (!_died && won == false && _equipValue >= 3000)
                 headline = "Rifle saved";
             else if (_roundKills >= 2)
-                headline = $"Good round: {_roundKills}K, {_roundDmg} damage";
+                headline = $"Good round: {KillsAndDamage()}";
             else
                 headline = won == true ? "Round won, nothing to fix" : "No clear mistake";
         }
@@ -997,7 +1004,7 @@ public sealed class GsiRoundCoach
         _defuseKit = false;
         _roundKills = 0;
         _roundKillHs = 0;
-        _roundDmg = 0;
+        _roundDmg = null;
         _lastMoney = 0;
         _lastFlashed = 0;
         _lastHealth = 100;

@@ -1,0 +1,212 @@
+/* Aim page: spray review, practice modes and the duel. */
+.spray-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.spray-weapon-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.spray-pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; background: var(--bg-well); color: var(--muted); border: 1px solid var(--line); font-size: 13px; font-weight: 600; cursor: pointer; }
+.spray-pill .cs-mask-w { width: 28px; height: 11px; }
+.spray-pill:hover { color: var(--text); border-color: var(--line); }
+.spray-pill.active { background: var(--bg-hover); color: var(--warn); border-color: var(--warn); }
+.spray-grid { flex: 1; min-height: 220px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; }
+.spray-panel { background: transparent; border: none; min-width: 0; padding: 4px 12px 4px 0; display: flex; flex-direction: column; min-height: 0; }
+.spray-panel + .spray-panel { padding: 4px 0 4px 14px; border-left: 1px solid var(--line); }
+.spray-panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; min-height: 24px; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.spray-canvas { position: relative; flex: 1; min-height: 210px; width: 100%; background: linear-gradient(to right, transparent calc(50% - 0.5px), rgba(255, 255, 255, 0.08) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(14% - 0.5px), rgba(255, 255, 255, 0.08) 14%, transparent calc(14% + 0.5px)); overflow: hidden; height: clamp(270px, 38vh, 430px); }
+.spray-axis-lbl { position: absolute; font-size: 12px; color: var(--muted); opacity: 0.7; pointer-events: none; }
+.spray-axis-lbl.top { top: 2px; left: 50%; transform: translateX(-50%); }
+.spray-axis-lbl.bot { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.spray-axis-lbl.left { left: 4px; top: 14%; transform: translateY(-50%); }
+.spray-axis-lbl.right { right: 4px; top: 14%; transform: translateY(-50%); }
+.spray-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spray-node { position: absolute; width: 18px; height: 18px; border-radius: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--bg-well); border: 1.5px solid var(--bg-well); cursor: pointer; z-index: 3; }
+.spray-node.hit-ok { background: var(--good); }
+.spray-node.hit-mid { background: var(--warn); }
+.spray-node.hit-err { background: var(--bad); color: #FFF; }
+.spray-node.is-active, .spray-node:hover { transform: translate(-50%, -50%) scale(1.3); z-index: 6; }
+.spray-node-ideal { position: absolute; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.85); border: 1.5px solid var(--blue); color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; cursor: pointer; z-index: 2; opacity: 0.9; }
+.spray-node-ideal.is-active, .spray-node-ideal:hover { transform: translate(-50%, -50%) scale(1.45); opacity: 1; z-index: 5; background: rgba(56, 189, 248, 0.22); }
+.spray-legend { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.spray-leg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.spray-leg-dot.ideal { background: transparent; border: 1.5px solid var(--blue); }
+.spray-err-pill { font-size: 13px; font-weight: 600; padding: 1px 7px; background: var(--bg-well); border: 1px solid var(--line); color: var(--blue); }
+.spray-bar-row { display: grid; grid-template-columns: 28px 1fr 42px 58px 50px 52px; align-items: center; gap: 8px; padding: 2px 4px; font-size: 13px; cursor: default; }
+.spray-delta-ok { color: var(--good); }
+.spray-delta-mid { color: var(--warn); }
+.spray-delta-err { color: var(--bad); }
+.spray-bars { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; padding-right: 2px; max-height: clamp(270px, 38vh, 430px); }
+.spray-bar-row:hover, .spray-bar-row.is-active { background: var(--bg-hover); }
+.spray-bar-track { height: 7px; background: var(--bg-row); overflow: hidden; }
+.spray-bar-fill { height: 100%; }
+.spray-bar-fill.hit-ok { background: var(--good); }
+.spray-bar-fill.hit-mid { background: var(--warn); }
+.spray-bar-fill.hit-err { background: var(--bad); }
+.spray-mode-switch { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); overflow: hidden; background: var(--bg-well); }
+.spray-mode-btn { height: 24px; padding: 0 9px; background: transparent; color: var(--muted); border: none; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: -1px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.spray-mode-btn:last-child { border-right: none; }
+.spray-mode-btn.active { background: var(--warn); color: var(--on-accent); }
+.spray-community-note { font-size: 13px; color: var(--muted); padding: 6px 10px; background: rgba(56, 189, 248, 0.07); border: 1px solid rgba(56, 189, 248, 0.22); }
+.spray-practice-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 380px); gap: 12px; align-items: stretch; }
+.spray-practice-stage { position: relative; background: var(--bg-well); border: 1px solid var(--line); overflow: hidden; min-width: 0; min-height: clamp(240px, 46vh, 560px); display: flex; }
+.spray-practice-canvas { display: block; flex: 1 1 auto; width: 100%; max-width: 100%; height: 100%; min-width: 0; min-height: 0; cursor: crosshair; }
+.spray-practice-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(0, 0, 0, 0.52); pointer-events: none; text-align: center; padding: 16px; }
+.spray-practice-overlay.hidden { display: none; }
+.spray-practice-overlay strong { font-size: 15px; color: var(--text); }
+.spray-practice-sidebar { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--bg-row); border: 1px solid var(--line); padding: 12px; }
+.spray-sens-input { width: 68px; height: 24px; padding: 0 6px; background: var(--bg-well); color: var(--text); border: 1px solid var(--line); font-size: 13px; }
+.spray-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-variant-numeric: tabular-nums; }
+.spray-stat-box { padding: 8px 10px; background: var(--bg-well); border: 1px solid var(--line); }
+.spray-stat-k { display: block; font-size: 12px; color: var(--muted); }
+.spray-stat-v { display: block; font-size: 16px; font-weight: 600; color: var(--text); margin-top: 2px; }
+.spray-suggestions { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--line); padding-top: 8px; }
+.spray-sug-item { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; padding: 7px 9px; background: var(--bg-well); border: 1px solid var(--line); border-left: 2px solid var(--bad); color: var(--text); cursor: pointer; }
+.spray-sug-item:hover { background: rgba(245, 158, 11, 0.06); border-color: rgba(245, 158, 11, 0.45); }
+.spray-sug-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.spray-sug-loc { font-weight: 600; color: var(--text); }
+.spray-sug-kd { font-size: 12px; color: var(--bad); font-weight: 600; }
+.spray-sug-sub { font-size: 12px; color: var(--muted); }
+.spray-range-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.spray-strafe-select { height: 24px; font-size: 13px; margin-left: 4px; }
+.spray-strafe-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 380px); gap: 12px; align-items: stretch; }
+.spray-strafe-stage { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-height: clamp(230px, 34vh, 360px); padding: 16px 18px; background: var(--bg-well); border: 1px solid var(--line); cursor: crosshair; user-select: none; }
+.spray-strafe-stage:focus-visible { outline: 1.5px solid var(--warn); outline-offset: -1px; }
+.spray-strafe-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.spray-strafe-keys { display: inline-flex; align-items: center; gap: 6px; }
+.spray-keycap { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bg-row); border: 1px solid var(--line); border-bottom-width: 2px; }
+.spray-keycap.active { background: var(--bg-hover); color: var(--warn); border-color: var(--warn); }
+.spray-strafe-live { display: inline-flex; align-items: center; gap: 8px; }
+.spray-strafe-vel { font-size: 15px; font-weight: 600; color: var(--text); }
+.spray-strafe-badge { display: inline-flex; align-items: center; padding: 2px 7px; font-size: 12px; font-weight: 600; }
+.spray-strafe-badge.is-ok { color: var(--good); background: var(--bg-row); border: 1px solid var(--good); }
+.spray-strafe-badge.is-err { color: var(--bad); background: var(--bg-row); border: 1px solid var(--bad); }
+.spray-vel-meter { display: flex; flex-direction: column; gap: 6px; }
+.spray-vel-track { position: relative; height: 28px; background: var(--bg-row); border: 1px solid var(--line); overflow: hidden; }
+.spray-vel-zone { position: absolute; top: 0; bottom: 0; background: rgba(16, 185, 129, 0.12); border-left: 1px dashed rgba(16, 185, 129, 0.65); border-right: 1px dashed rgba(16, 185, 129, 0.65); }
+.spray-vel-center { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(255, 255, 255, 0.22); }
+.spray-vel-fill { position: absolute; top: 4px; bottom: 4px; }
+.spray-vel-fill.is-ok { background: rgba(16, 185, 129, 0.55); }
+.spray-vel-fill.is-err { background: rgba(239, 68, 68, 0.55); }
+.spray-vel-needle { position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); }
+.spray-vel-needle.is-ok { background: var(--good); }
+.spray-vel-needle.is-err { background: var(--bad); }
+.spray-vel-scale { position: relative; height: 14px; font-size: 12px; color: var(--muted); }
+.spray-vel-scale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.spray-vel-scale span:first-child { transform: none; }
+.spray-vel-scale span:last-child { transform: translateX(-100%); }
+.spray-vel-ok-lbl { color: var(--good); }
+.spray-strafe-last { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 26px; padding: 7px 10px; background: var(--bg-row); border: 1px solid var(--line); font-size: 13px; }
+.spray-strafe-spark-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.spray-strafe-spark { display: block; width: 100%; height: auto; max-height: 92px; }
+.practice-controls-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.practice-stat-pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; background: var(--bg-well); border: 1px solid var(--line); font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.practice-stat-pill.is-ok { border-color: var(--good); color: var(--good); background: var(--bg-row); }
+.practice-stat-pill.is-err { border-color: var(--bad); color: var(--bad); background: var(--bg-row); }
+.practice-stat-pill.is-warn { border-color: var(--warn); color: var(--warn); background: var(--bg-hover); }
+.practice-arena-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 24vw, 360px); gap: 12px; align-items: start; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }
+.practice-stage { position: relative; display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; max-width: 100%; height: clamp(320px, 52vh, 560px); background: var(--bg-well); border: 1px solid var(--line); overflow: hidden; user-select: none; }
+.practice-hud-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; background: rgba(0, 0, 0, 0.6); border-bottom: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; z-index: 2; }
+.practice-hud-bar.is-bottom { border-bottom: none; border-top: 1px solid var(--line); }
+.practice-mini-radar { position: absolute; top: 44px; left: 10px; width: clamp(92px, 14vw, 132px); height: clamp(92px, 14vw, 132px); background: rgba(0, 0, 0, 0.88); border: 1px solid var(--line); overflow: hidden; pointer-events: none; z-index: 3; }
+.practice-sidebar { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--bg-row); border: 1px solid var(--line); padding: 12px; }
+.rank-eval-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--bg-row); border: 1px solid var(--line); min-width: 0; }
+.rank-eval-summary { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.rank-eval-headline { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.3; }
+.rank-eval-summary.is-win .rank-eval-headline { color: var(--good); }
+.rank-eval-summary.is-loss .rank-eval-headline { color: var(--bad); }
+.rank-tier-list { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
+.rank-tier-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; padding: 6px 8px; background: var(--bg-well); border: 1px solid var(--line); border-left: 3px solid var(--bg-btn); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 0; }
+.rank-tier-row.is-win { border-left-color: var(--good); }
+.rank-tier-row.is-loss { border-left-color: var(--bad); }
+.rank-tier-row.is-selected { background: rgba(245, 158, 11, 0.08); border-color: var(--warn); }
+.rank-tier-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 150px; }
+.rank-tier-labels { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rank-tier-labels strong { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-tier-labels .meta-text { font-size: 12px; line-height: 1.25; }
+.rank-tier-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; flex: 1 1 120px; text-align: right; }
+.rank-tier-meta .mono { font-size: 12px; font-weight: 600; color: var(--text); }
+.rank-tier-meta .meta-text { font-size: 12px; line-height: 1.25; }
+.rank-tier-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; font-weight: 600; background: var(--bg-row); border: 1px solid var(--line); color: var(--text); white-space: nowrap; }
+.rank-tier-row.is-win .rank-tier-badge { color: var(--good); background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.32); }
+.rank-tier-row.is-loss .rank-tier-badge { color: var(--bad); background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.30); }
+@media (max-width: 1140px) {
+  .spray-grid { grid-template-columns: 1fr; gap: 10px; }
+  .spray-panel { padding: 4px 0; }
+  .spray-panel + .spray-panel { padding: 10px 0 4px; border-left: none; border-top: 1px solid var(--line); }
+}
+@media (max-width: 680px) {
+  .practice-mini-radar { width: 84px; height: 84px; top: auto; bottom: 44px; left: 8px; }
+}
+@media (max-width: 600px) {
+  .spray-bar-row { grid-template-columns: 24px minmax(36px, 1fr) 36px 46px 44px 44px; gap: 5px; font-size: 12px; }
+  .rank-tier-meta { align-items: flex-start; text-align: left; }
+}
+@media (max-width: 520px) {
+  .spray-stat-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 960px) {
+  .spray-practice-grid { grid-template-columns: 1fr; }
+  .spray-strafe-grid { grid-template-columns: 1fr; }
+  .practice-arena-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Flat look ---------- */
+.spray-toolbar { align-items: center; gap: 12px 24px; margin-bottom: 14px; }
+.spray-mode-switch { display: flex; flex: 1 0 100%; gap: 4px 24px; border: 0; border-bottom: 1px solid var(--line); background: none; overflow: visible; }
+.spray-mode-btn { height: auto; padding: 6px 0 8px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text); font-size: 15px; font-weight: 500; cursor: pointer; }
+.spray-mode-btn + .spray-mode-btn { border-left: 0; }
+.spray-mode-btn:hover { color: var(--head); background: none; }
+.spray-mode-btn.active { background: none; color: var(--head); border-bottom-color: var(--accent); }
+.spray-toolbar > .bar-group { gap: 10px 20px; }
+.spray-toolbar > .bar-group:first-child { flex: 1 1 auto; }
+.spray-weapon-pills, .spray-range-pills { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.spray-pill { height: 28px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+.spray-pill:hover { color: var(--head); }
+.spray-pill.active { background: none; color: var(--head); border-bottom-color: var(--accent); }
+.spray-err { color: var(--muted); }
+.btn-sib-active { box-shadow: inset 0 -2px 0 var(--accent); }
+.spray-legend { color: var(--muted); font-size: 13px; }
+.spray-panel-head { border-bottom: 0; }
+.spray-panel-head .spark-label { color: var(--head); font-size: 15px; font-weight: 500; }
+.spray-panel + .spray-panel { border-left: 0; padding-left: 0; }
+.spray-grid { gap: 32px; }
+.spray-canvas { background: var(--bg-row); border: 0; }
+.spray-bars { max-height: none; overflow: visible; }
+.spray-community-note { padding: 0 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; }
+.spray-practice-stage, .practice-stage, .spray-strafe-stage { border: 0; }
+.spray-practice-sidebar, .practice-sidebar { padding: 0; border: 0; background: none; }
+.spray-stat-grid { display: block; }
+.spray-stat-box { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.spray-stat-box > .meta-text { flex-basis: 100%; }
+.spray-stat-box > div { flex-basis: 100%; }
+.spray-stat-k { color: var(--text); font-size: 14px; font-weight: 400; }
+.spray-stat-v { color: var(--head); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spray-sug-item { display: block; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.spray-sug-item:hover .spray-sug-sub { color: var(--head); }
+.spray-sug-sub { color: var(--link); }
+.practice-stat-pill, .spray-strafe-badge { padding: 0; border: 0; background: none; }
+.practice-hud-bar { gap: 20px; }
+.rank-eval-card { border: 0; background: none; padding: 0; }
+.rank-eval-summary { padding: 10px 0; border: 0; background: none; }
+.rank-tier-row { padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.rank-tier-row.is-selected .rank-tier-labels strong { color: var(--link); }
+.rank-tier-badge { width: 62px; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; }
+.rank-tier-row.is-win .rank-tier-badge { color: var(--good); }
+.rank-tier-row.is-loss .rank-tier-badge { color: var(--muted); }
+.spray-toolbar { align-items: flex-end; }
+.spray-strafe-badge, .spray-strafe-badge.is-ok, .spray-strafe-badge.is-err { border: 0; background: none; }
+.spray-strafe-last { border: 0; background: none; padding: 0; }
+.spray-sug-kd { color: var(--bad); }
+.spray-toolbar label { display: flex; align-items: center; gap: 8px; }
+.spray-canvas { min-height: 340px; }
+
+/* Flat: panels are separated by space, not by boxes in boxes */
+.spray-mode-switch { gap: 0 20px; border: 0; background: none; overflow: visible; }
+.spray-mode-btn { height: 34px; margin: 0; padding: 0; border: 0; border-bottom: 3px solid transparent; font-size: 15px; }
+.spray-mode-btn:hover { color: var(--head); }
+.spray-mode-btn.active { background: none; color: var(--head); border-bottom-color: var(--accent); }
+.spray-panel + .spray-panel { border-left: 0; }
+.spray-panel-head, .spray-suggestions { border: 0; }
+.spray-stat-box, .spray-practice-sidebar, .practice-sidebar, .spray-practice-stage, .practice-stage, .spray-strafe-stage, .rank-eval-card, .rank-tier-row, .spray-sug-item, .spray-err-pill, .practice-stat-pill, .spray-community-note, .spray-strafe-last { border-color: transparent; }
+.spray-practice-sidebar, .practice-sidebar, .rank-eval-card { background: none; padding: 0 0 0 6px; }
+.spray-pill { height: 32px; border-color: transparent; background: var(--bg-btn); color: var(--head); }
+.spray-pill:hover { border-color: transparent; background: var(--bg-btn-hover); color: var(--head); }
+.spray-pill.active { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+button.spray-pill { width: auto; min-width: 0; padding: 0 11px; }

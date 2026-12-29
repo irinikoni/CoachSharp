@@ -289,6 +289,14 @@ function buildMockInitScript() {
             reply({ found: true, sensitivity: 1.25, m_yaw: 0.022, m_pitch: 0.022, source: "mock.vcfg", ch_size: 2.5, ch_gap: -2, ch_thick: 1, ch_r: 56, ch_g: 189, ch_b: 248, ch_dot: false, ch_outline: true });
             return;
           }
+          if (method === "coach.setup.state") {
+            reply({
+              version: "0", steam_found: true, account: "Tester", csgo_dir: "C:/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo", csgo_auto: true, gsi_ready: true, gsi_error: null,
+              cs2_running: false, demo_count: 14, new_count: 14, clipper_running: false, clipper_installed: false, backup_dir: "C:/Users/Demo/AppData/Local/CoachSharp/demos", backup_bytes: 5e9,
+              settings: { overlay_enabled: true, overlay_corner: "right-top", overlay_hotkey: "Ctrl+Alt+O", freezetime_tip_enabled: true, gsi_enabled: true, auto_import_enabled: true, backup_demos_enabled: true, csgo_dir_override: "", launch_on_boot: false },
+            });
+            return;
+          }
           reply({ ok: true });
         },
       },
@@ -396,18 +404,11 @@ function auditLayoutInPage(label) {
       issues.push("Horizontal overflow: scrollWidth=" + scrollW + " > innerWidth=" + vw);
     }
 
-    const drawer = document.getElementById("match-drawer");
-    const drawerOpen = drawer && !drawer.classList.contains("hidden");
-    const modal = document.getElementById("modal-coach-help");
-    const modalOpen = modal && !modal.classList.contains("hidden");
-
     const isVisible = (el) => {
       if (!el || el.classList?.contains("hidden")) return false;
       const st = getComputedStyle(el);
       if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
       if (el.offsetParent === null && st.position !== "fixed" && st.position !== "sticky") return false;
-      if (modalOpen && !el.closest("#modal-coach-help")) return false;
-      if (drawerOpen && !el.closest("#match-drawer") && !el.closest(".topbar")) return false;
       return true;
     };
 
@@ -421,7 +422,7 @@ function auditLayoutInPage(label) {
       return false;
     };
 
-    const controls = [...document.querySelectorAll("button, select, input, a.coach-drill-btn, a.coach-drill-sub, a.ext-link")];
+    const controls = [...document.querySelectorAll("button, select, input, a")];
     const visibleButtons = [];
     for (const el of controls) {
       if (!isVisible(el)) continue;
@@ -436,9 +437,16 @@ function auditLayoutInPage(label) {
         }
       }
       if (el.closest(".topbar")) {
-        if (r.top < -1 || r.bottom > 42) {
+        if (r.top < -1 || r.bottom > el.closest(".topbar").getBoundingClientRect().bottom + 1) {
           issues.push("Topbar control clipped vertically: " + (el.id || el.textContent?.trim()));
         }
+      }
+      // Scrolled out of the page (or under its sticky links): not on screen, so it can't overlap anything
+      const page = el.closest("#main-scroll");
+      if (page && !el.closest(".jump")) {
+        const box = page.getBoundingClientRect();
+        const links = [...page.querySelectorAll(".jump")].find((n) => n.offsetParent);
+        if (r.top < (links ? links.getBoundingClientRect().bottom : box.top) || r.bottom > box.bottom) continue;
       }
       if (el.tagName === "BUTTON" || el.classList.contains("tab") || el.classList.contains("spray-mode-btn")) {
         visibleButtons.push({ el, r, id: el.id || el.textContent?.trim().slice(0, 24) || el.className });
@@ -515,6 +523,11 @@ async function run() {
         failures.push(`${vpLabel} :: 0-match mechanics unlock failed`);
       }
 
+      await cdp.eval(`switchTab("overview")`);
+      if (!(await cdp.eval(`document.querySelectorAll("#setup .step").length === 3 && document.getElementById("setup").offsetParent !== null`))) failures.push(`${vpLabel} :: first-run steps missing`);
+      await checkState(vpLabel, "0-match/setup");
+      await cdp.eval(`switchTab("mechanics")`);
+
       const submodes = ["analysis", "practice", "strafe", "duel"];
       for (const sm of submodes) {
         await cdp.eval(`(() => { state.coachSprayMode = ${JSON.stringify(sm)}; renderCoachSpray(); })()`);
@@ -537,7 +550,7 @@ async function run() {
       })()`);
       await checkState(vpLabel, "0-match/live/gsi.buy");
 
-      // 2. Populated-match state: all 5 tabs + 5 Mechanics submodes + Match Drawer
+      // 2. Populated-match state: all 7 tabs + 5 Mechanics submodes + Match Drawer
       await cdp.eval(`(async () => {
         window.__MOCK_ZERO_MATCH = false;
         await refreshCoach();
@@ -551,8 +564,16 @@ async function run() {
         await checkState(vpLabel, `populated/mechanics/${sm}`);
       }
 
-      await cdp.eval(`(() => { state.tacticsSubtab = "all"; switchTab("tactics"); })()`);
-      await checkState(vpLabel, "populated/tactics/all");
+      await cdp.eval(`switchTab("matches")`);
+      await checkState(vpLabel, "populated/matches");
+      for (const sub of ["discipline", "trades", "sides", "utility"]) {
+        await cdp.eval(`(() => { state.tacticsSubtab = ${JSON.stringify(sub)}; switchTab("tactics"); })()`);
+        await checkState(vpLabel, `populated/tactics/${sub}`);
+      }
+      for (const pane of ["set-matches", "set-overlay", "set-game", "set-about"]) {
+        await cdp.eval(`openSettings(${JSON.stringify(pane)})`);
+        await checkState(vpLabel, `populated/settings/${pane}`);
+      }
 
       await cdp.eval(`switchTab("maps")`);
       await checkState(vpLabel, "populated/maps");
@@ -574,10 +595,10 @@ async function run() {
 
       await cdp.eval(`(async () => {
         switchTab("overview");
-        await openMatchDrawer("match_001");
+        openMatchReport("match_001");
+        await loadMatchReport();
       })()`);
-      await checkState(vpLabel, "populated/drawer");
-      await cdp.eval(`closeMatchDrawer()`);
+      await checkState(vpLabel, "populated/match report");
     }
 
     if (cdp.exceptions.length > 0) {
@@ -591,7 +612,7 @@ async function run() {
       console.error(`VIEWPORT AUDIT FAILED (${failures.length} issue(s)):\n\n${failures.join("\n\n")}`);
       process.exitCode = 1;
     } else {
-      console.log(`VIEWPORT_AUDIT_OK (${VIEWPORTS.length} viewports, 0-match + populated, all 5 tabs, all 4 mechanics modes, drawer)`);
+      console.log(`VIEWPORT_AUDIT_OK (${VIEWPORTS.length} viewports, 0-match + populated, all 7 tabs, all 4 mechanics modes, match report)`);
     }
   } finally {
     cdp?.close();

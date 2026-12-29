@@ -8,17 +8,15 @@ public sealed record LocalImportStatus(
     bool Active,
     bool ClipperDetected,
     string ClipperReason,
-    string? SourceDir,
     string BackupDir,
     int ImportedCount,
-    int BackedUpCount,
-    string? LastImportedFile,
-    DateTimeOffset? LastCheckUtc);
+    int BackedUpCount);
+
+internal sealed record DemoImportResult(int Added, int WithoutStats, int Failed);
 
 /// <summary>
-/// Always-on background local demo importer &amp; automatic backup worker.
-/// Strictly dormant whenever <see cref="ClipperPresenceDetector.Detect"/> reports ClipSharp
-/// as running or known on this PC.
+/// Reads new demos into the database, both when asked and in the background. The background part rests
+/// while ClipSharp is running, because ClipSharp then moves and reads the same files.
 /// </summary>
 internal sealed class LocalDemoWatcherService : IDisposable
 {
@@ -29,35 +27,36 @@ internal sealed class LocalDemoWatcherService : IDisposable
     private readonly CoachAppSettings _settings;
     private readonly Func<string?> _findCsgoDir;
     private readonly Action<string>? _onDemoImported;
+    private readonly Action<int, int>? _onProgress;
 
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _importLock = new(1, 1);
+    private readonly DemoImportPlanner _planner = new(); // guarded by _importLock
     private CancellationTokenSource? _cts;
     private Task? _loopTask;
     private FileSystemWatcher? _watcher;
     private string? _watchedDir;
     private Timer? _debounceTimer;
-    private readonly HashSet<string> _knownProcessed = new(StringComparer.OrdinalIgnoreCase);
+    private int _tickBusy;
 
     private bool _active;
-    private bool _clipperDetected;
-    private string _clipperReason = "";
-    private string? _sourceDir;
+    private ClipperPresence _presence = ClipperPresence.Absent;
     private int _importedCount;
     private int _backedUpCount;
-    private string? _lastImportedFile;
-    private DateTimeOffset? _lastCheckUtc;
     private bool _disposed;
 
     public LocalDemoWatcherService(
         MatchLedgerStore ledger,
         CoachAppSettings settings,
         Func<string?> findCsgoDir,
-        Action<string>? onDemoImported = null)
+        Action<string>? onDemoImported = null,
+        Action<int, int>? onProgress = null)
     {
         _ledger = ledger;
         _settings = settings;
         _findCsgoDir = findCsgoDir;
         _onDemoImported = onDemoImported;
+        _onProgress = onProgress;
     }
 
     public void Start()
@@ -77,14 +76,11 @@ internal sealed class LocalDemoWatcherService : IDisposable
         {
             return new LocalImportStatus(
                 Active: _active,
-                ClipperDetected: _clipperDetected,
-                ClipperReason: _clipperReason,
-                SourceDir: _sourceDir,
+                ClipperDetected: _presence.Running,
+                ClipperReason: _presence.Reason,
                 BackupDir: CoachPaths.GetBackupDemosDir(_settings),
                 ImportedCount: _importedCount,
-                BackedUpCount: _backedUpCount,
-                LastImportedFile: _lastImportedFile,
-                LastCheckUtc: _lastCheckUtc);
+                BackedUpCount: _backedUpCount);
         }
     }
 
@@ -93,8 +89,66 @@ internal sealed class LocalDemoWatcherService : IDisposable
         lock (_gate)
         {
             if (_disposed || _cts == null || _cts.IsCancellationRequested) return;
+            var ct = _cts.Token;
             _debounceTimer?.Dispose();
-            _debounceTimer = new Timer(_ => _ = Task.Run(() => TickOnceAsync(_cts.Token)), null, WatcherDebounce, Timeout.InfiniteTimeSpan);
+            _debounceTimer = new Timer(_ => _ = Task.Run(() => TickOnceAsync(ct)), null, WatcherDebounce, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Demos in the folders that are not in the database yet.</summary>
+    public async Task<int> CountPendingAsync(List<LocalDemo> files)
+    {
+        // While demos are being read the lock is taken for minutes; the caller shows progress then.
+        if (!await _importLock.WaitAsync(0).ConfigureAwait(false)) return 0;
+        try { return _planner.Pending(files, _ledger.ListCoachedMatchIds()).Count; }
+        finally { _importLock.Release(); }
+    }
+
+    /// <summary>Reads the demos that still need it. <paramref name="all"/> reads everything again.</summary>
+    public async Task<DemoImportResult> ImportAsync(IEnumerable<LocalDemo> files, bool all, CancellationToken ct = default)
+    {
+        await _importLock.WaitAsync(ct).ConfigureAwait(false);
+        int added = 0, withoutStats = 0, failed = 0, done = 0;
+        try
+        {
+            var pending = _planner.Pending(files, _ledger.ListCoachedMatchIds(), all).Where(f => IsFileReadyForRead(f.Path)).ToList();
+            if (pending.Count == 0) return new DemoImportResult(0, 0, 0);
+
+            var analyzer = new DemoAnalyzer();
+            _onProgress?.Invoke(0, pending.Count);
+            foreach (var demo in pending)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    var match = await analyzer.ParseAsync(demo.Path, ct: ct).ConfigureAwait(false);
+                    if (match.PlayerStats is { Count: > 0 })
+                    {
+                        _ledger.UpsertPlayerMatchStats(match.PlayerStats);
+                        added++;
+                        lock (_gate) _importedCount++;
+                    }
+                    else
+                    {
+                        withoutStats++;
+                        _planner.MarkHandled(demo);
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex)
+                {
+                    failed++;
+                    _planner.MarkHandled(demo);
+                    AppLog.Warn($"Couldn't read {Path.GetFileName(demo.Path)}: {ex.Message}");
+                }
+                _onProgress?.Invoke(++done, pending.Count);
+            }
+            return new DemoImportResult(added, withoutStats, failed);
+        }
+        finally
+        {
+            _importLock.Release();
+            if (done > 0) MemoryTrim.Run();
         }
     }
 
@@ -112,120 +166,68 @@ internal sealed class LocalDemoWatcherService : IDisposable
         }
     }
 
-    private int _tickBusy;
-
     private async Task TickOnceAsync(CancellationToken ct)
     {
         if (Interlocked.CompareExchange(ref _tickBusy, 1, 0) != 0) return;
         try
         {
             var presence = ClipperPresenceDetector.Detect();
-            var now = DateTimeOffset.UtcNow;
-
-            if (presence.Detected || !_settings.AutoImportEnabled)
+            bool active = !presence.Running && _settings.AutoImportEnabled;
+            lock (_gate)
+            {
+                _presence = presence;
+                _active = active;
+            }
+            if (!active)
             {
                 StopWatcher();
-                lock (_gate)
-                {
-                    _active = false;
-                    _clipperDetected = presence.Detected;
-                    _clipperReason = presence.Detected ? presence.Reason : "disabled";
-                    _lastCheckUtc = now;
-                }
                 return;
             }
 
             var csgoDir = _findCsgoDir();
-            var replaysDir = !string.IsNullOrEmpty(csgoDir) ? Path.Combine(csgoDir, "replays") : null;
-            var sourceDir = (!string.IsNullOrWhiteSpace(replaysDir) && Directory.Exists(replaysDir))
-                ? replaysDir
-                : null;
+            var replays = string.IsNullOrEmpty(csgoDir) ? null : Path.Combine(csgoDir, "replays");
+            if (replays != null && !Directory.Exists(replays)) replays = null;
+            EnsureWatcher(replays);
+            if (replays == null) return;
 
-            lock (_gate)
-            {
-                _active = true;
-                _clipperDetected = false;
-                _clipperReason = "standalone";
-                _sourceDir = sourceDir;
-                _lastCheckUtc = now;
-            }
+            var files = DemoImportPlanner.ListFiles([replays]);
+            // ClipSharp keeps its own archive, so only back up when it isn't installed.
+            if (_settings.BackupDemosEnabled && !presence.Detected) BackUp(files, ct);
 
-            EnsureWatcher(sourceDir);
-            if (sourceDir == null) return;
-
-            var backupDir = CoachPaths.GetBackupDemosDir(_settings);
-            Directory.CreateDirectory(backupDir);
-
-            List<string> demFiles;
-            try
-            {
-                demFiles = Directory.EnumerateFiles(sourceDir, "*.dem", SearchOption.TopDirectoryOnly)
-                    .OrderByDescending(File.GetLastWriteTimeUtc)
-                    .ToList();
-            }
-            catch { return; }
-
-            var analyzer = new DemoAnalyzer();
-            bool parsedAny = false;
-            foreach (var srcFile in demFiles)
-            {
-                if (ct.IsCancellationRequested) break;
-                if (_knownProcessed.Contains(srcFile)) continue;
-
-                var fi = new FileInfo(srcFile);
-                if (!fi.Exists || fi.Length < 1024 * 1024) continue; // ignore stub/partial files
-                if (!IsFileReadyForRead(srcFile)) continue;
-
-                // 1. Automatic backup copy into standalone backup dir
-                var fileName = fi.Name;
-                var backupPath = Path.Combine(backupDir, fileName);
-                bool copied = false;
-                try
-                {
-                    if (!File.Exists(backupPath) || new FileInfo(backupPath).Length != fi.Length)
-                    {
-                        var tmp = backupPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                        File.Copy(srcFile, tmp, overwrite: true);
-                        File.Move(tmp, backupPath, overwrite: true);
-                        copied = true;
-                        lock (_gate) _backedUpCount++;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AppLog.Warn($"CoachSharp backup copy failed for {fileName}: {ex.Message}");
-                }
-
-                // 2. Parse stats into local SQLite ledger
-                try
-                {
-                    var targetToParse = File.Exists(backupPath) ? backupPath : srcFile;
-                    parsedAny = true;
-                    var parsed = await analyzer.ParseAsync(targetToParse, ct: ct).ConfigureAwait(false);
-                    if (parsed.PlayerStats is { Count: > 0 })
-                    {
-                        _ledger.UpsertPlayerMatchStats(parsed.PlayerStats);
-                        lock (_gate)
-                        {
-                            _importedCount++;
-                            _lastImportedFile = fileName;
-                        }
-                        AppLog.Info($"CoachSharp auto-imported {fileName} (backup={(copied ? "new" : "exists")}).");
-                        try { _onDemoImported?.Invoke(fileName); } catch { }
-                    }
-                    _knownProcessed.Add(srcFile);
-                }
-                catch (OperationCanceledException) { break; }
-                catch (Exception ex)
-                {
-                    AppLog.Warn($"CoachSharp auto-import parse failed for {fileName}: {ex.Message}");
-                }
-            }
-            if (parsedAny) MemoryTrim.Run();
+            var result = await ImportAsync(files, all: false, ct).ConfigureAwait(false);
+            if (result.Added > 0)
+                _onDemoImported?.Invoke(result.Added == 1 ? "1 new match" : $"{result.Added} new matches");
         }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { AppLog.Warn($"Auto-import skipped: {ex.Message}"); }
         finally
         {
             Interlocked.Exchange(ref _tickBusy, 0);
+        }
+    }
+
+    private void BackUp(List<LocalDemo> files, CancellationToken ct)
+    {
+        var backupDir = CoachPaths.GetBackupDemosDir(_settings);
+        Directory.CreateDirectory(backupDir);
+        foreach (var f in new DemoImportPlanner().Pending(files, new HashSet<string>(), all: true))
+        {
+            if (ct.IsCancellationRequested) return;
+            var target = Path.Combine(backupDir, Path.GetFileName(f.Path));
+            if (File.Exists(target) && new FileInfo(target).Length == f.Size) continue;
+            if (!IsFileReadyForRead(f.Path)) continue;
+            var tmp = $"{target}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                File.Copy(f.Path, tmp, overwrite: true);
+                File.Move(tmp, target, overwrite: true);
+                lock (_gate) _backedUpCount++;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn($"Backup of {Path.GetFileName(f.Path)} failed: {ex.Message}");
+                try { File.Delete(tmp); } catch { }
+            }
         }
     }
 
@@ -233,9 +235,9 @@ internal sealed class LocalDemoWatcherService : IDisposable
     {
         lock (_gate)
         {
-            if (string.Equals(_watchedDir, dir, StringComparison.OrdinalIgnoreCase)) return;
+            if (_disposed || string.Equals(_watchedDir, dir, StringComparison.OrdinalIgnoreCase)) return;
             StopWatcherInternal();
-            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+            if (string.IsNullOrEmpty(dir)) return;
             try
             {
                 var w = new FileSystemWatcher(dir, "*.dem")
@@ -262,19 +264,9 @@ internal sealed class LocalDemoWatcherService : IDisposable
 
     private void StopWatcherInternal()
     {
-        if (_watcher != null)
-        {
-            try
-            {
-                _watcher.EnableRaisingEvents = false;
-                _watcher.Created -= OnWatcherEvent;
-                _watcher.Renamed -= OnWatcherEvent;
-                _watcher.Dispose();
-            }
-            catch { }
-            _watcher = null;
-            _watchedDir = null;
-        }
+        try { _watcher?.Dispose(); } catch { }
+        _watcher = null;
+        _watchedDir = null;
     }
 
     private static bool IsFileReadyForRead(string path)
@@ -304,10 +296,7 @@ internal sealed class LocalDemoWatcherService : IDisposable
             _loopTask = null;
         }
         try { cts?.Cancel(); } catch { }
-        if (loop != null)
-        {
-            try { loop.Wait(TimeSpan.FromSeconds(2)); } catch { }
-        }
+        try { loop?.Wait(TimeSpan.FromSeconds(2)); } catch { }
         cts?.Dispose();
     }
 }

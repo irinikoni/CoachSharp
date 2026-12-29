@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CoachSharp</title>
   <link rel="icon" href="favicon.ico" />
+  <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="coach-layout.css" />
+  <link rel="stylesheet" href="practice.css" />
+  <script src="js/look.js"></script>
 </head>
 <body>
   <div id="resize-tl" class="resize-handle resize-tl" aria-hidden="true"></div>
@@ -14,73 +16,55 @@
   <div id="resize-tr" class="resize-handle resize-tr" aria-hidden="true"></div>
   <div id="app">
     <header class="topbar" id="titlebar">
-      <div class="topbar-left">
-        <div class="brand">
-          <svg class="brand-mark" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-            <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.45"/>
-            <line x1="10" y1="0.8" x2="10" y2="4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="10" y1="15.8" x2="10" y2="19.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="0.8" y1="10" x2="4.2" y2="10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="15.8" y1="10" x2="19.2" y2="10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <circle cx="10" cy="10" r="2.2" fill="currentColor"/>
-          </svg>
-          <span class="app-title">CoachSharp</span>
-        </div>
-        <nav class="tabs" role="tablist">
-          <button class="tab active" role="tab" aria-selected="true" data-tab="overview">Home</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="mechanics">Mechanics</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="tactics">Tactics</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="maps">Maps</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="live">Live</button>
-        </nav>
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 20 20" role="img" aria-label="CoachSharp">
+          <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.5"/>
+          <path d="M10 .8v3.4M10 15.8v3.4M.8 10h3.4M15.8 10h3.4" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="10" cy="10" r="2.2" fill="currentColor"/>
+        </svg>
       </div>
+      <nav class="tabs" role="tablist" aria-label="Pages">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="overview">Home</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="matches">Matches</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="mechanics">Mechanics</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="tactics">Tactics</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="maps">Maps</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="live">Live</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="settings">Settings</button>
+      </nav>
       <div class="topbar-drag"></div>
       <div class="topbar-right">
-        <span class="coach-pill" id="gsi-status-pill" title="Connection to CS2">
-          <span class="status-dot" id="gsi-status-dot"></span>
-          <span id="gsi-status-text">Connecting to CS2…</span>
-        </span>
-        <span class="coach-pill" id="autoimport-status-pill" title="Backs up and scans new demos. ClipSharp does this instead when it's installed.">
-          <span class="status-dot" id="autoimport-status-dot"></span>
-          <span id="autoimport-status-text">Checking auto-import…</span>
-        </span>
+        <span class="top-status" id="gsi-status-text"></span>
+        <button class="link-btn top-check" id="btn-scan-archive" type="button" aria-label="Check for new matches">Check<span> for new matches</span></button>
         <div class="win-controls" aria-label="Window controls">
           <button class="win-btn" id="btn-win-tray" title="Hide to tray" aria-label="Hide to tray">
-            <svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 2v5.2M3.8 5.2L6 7.5l2.2-2.3M2 9.5h8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 12 12" width="12" height="12"><path d="M6 1.5v5.7M3.6 5L6 7.4 8.4 5M2 10h8" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
           </button>
           <button class="win-btn" id="btn-win-min" title="Minimize" aria-label="Minimize">
-            <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1.5" y="5.5" width="9" height="1" fill="currentColor"/></svg>
+            <svg viewBox="0 0 12 12" width="12" height="12"><path d="M1.5 6h9" stroke="currentColor" stroke-width="1.1"/></svg>
           </button>
           <button class="win-btn" id="btn-win-max" title="Maximize" aria-label="Maximize">
-            <svg class="icon-max" viewBox="0 0 12 12" width="10" height="10"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>
-            <svg class="icon-restore hidden" viewBox="0 0 12 12" width="10" height="10">
-              <path d="M3.5 3.5V1.5h7v7H8.5" fill="none" stroke="currentColor" stroke-width="1"/>
-              <rect x="1.5" y="3.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/>
-            </svg>
+            <svg class="icon-max" viewBox="0 0 12 12" width="11" height="11"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+            <svg class="icon-restore hidden" viewBox="0 0 12 12" width="11" height="11"><path d="M3.5 3.5v-2h7v7h-2" fill="none" stroke="currentColor" stroke-width="1.1"/><rect x="1.5" y="3.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
           </button>
           <button class="win-btn win-close" id="btn-win-close" title="Close" aria-label="Close">
-            <svg viewBox="0 0 12 12" width="11" height="11"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.1"/></svg>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Persistent filter bar shared across Overview / Mechanics / Tactics / Maps -->
-    <div class="global-filter-bar" id="global-filter-bar">
-      <div class="bar-group">
-        <button class="btn btn-primary btn-sm" id="btn-scan-archive" type="button" title="Read your demos and update your stats">Scan demos</button>
-        <button class="btn btn-sm" id="btn-coach-refresh" type="button">Refresh</button>
-        <select id="sel-coach-player" class="select select-player" title="Player"></select>
-        <select id="sel-coach-map" class="select" title="Map">
-          <option value="__all__">All maps</option>
-        </select>
-        <select id="sel-coach-limit" class="select" title="How many matches">
+    <!-- Which matches the pages below are about -->
+    <div class="toolbar filter-bar hidden" id="global-filter-bar">
+      <select id="sel-coach-player" class="select" aria-label="Player"></select>
+      <select id="sel-coach-map" class="select" aria-label="Map"><option value="__all__">All maps</option></select>
+      <select id="sel-coach-limit" class="select" aria-label="How many matches">
           <option value="10">Last 10</option>
           <option value="25" selected>Last 25</option>
-          <option value="5000">All matches</option>
+          <option value="5000">All</option>
         </select>
-        <select id="sel-coach-range" class="select" title="Date range">
-          <option value="all" selected>All time</option>
+      <select id="sel-coach-range" class="select" aria-label="When played">
+          <option value="all" selected>Any time</option>
           <option value="today">Today</option>
           <option value="7d">Last 7 days</option>
           <option value="14d">Last 14 days</option>
@@ -89,220 +73,220 @@
           <option value="month">This month</option>
           <option value="lastmonth">Last month</option>
           <option value="year">This year</option>
-          <option value="custom">Custom…</option>
+          <option value="custom">Pick dates</option>
         </select>
-        <span id="coach-custom-range" class="coach-date-range hidden">
-          <label class="coach-date-lbl">From <input type="date" id="coach-from" class="input input-date" /></label>
-          <label class="coach-date-lbl">Until <input type="date" id="coach-to" class="input input-date" /></label>
-        </span>
+      <span id="coach-custom-range" class="date-range hidden">
+        <label>From <input type="date" id="coach-from" class="input" /></label>
+        <label>To <input type="date" id="coach-to" class="input" /></label>
+      </span>
+        <span class="meta-text push" id="coach-meta"></span>
       </div>
-      <div class="bar-group">
-        <span class="meta-text" id="coach-meta">Local match library</span>
-        <button class="btn btn-sm help-btn" id="btn-coach-help" type="button" title="How it works" aria-label="How CoachSharp works">?</button>
-      </div>
-    </div>
 
     <main class="main" id="main-scroll">
-      <div id="coach-empty" class="empty-box hidden">
-        <div class="empty-title">No stats yet</div>
-        <div class="meta-text">Click <strong>Scan demos</strong> to read your matches.</div>
+      <div id="scan-progress" class="progress scan-progress hidden" role="status">
+        <span id="scan-msg">Reading demos...</span>
+        <span class="bar"><i id="scan-bar"></i></span>
+      </div>
+
+      <!-- No matches yet: first run, or nothing in the chosen dates -->
+      <div id="coach-empty" class="hidden">
+        <div id="setup" class="setup hidden">
+          <h1>Set up CoachSharp</h1>
+          <p class="meta-text">CoachSharp reads your CS2 replays and shows what to practice. Three things to check first.</p>
+          <div id="setup-steps"></div>
+        </div>
+        <div id="filter-empty" class="empty hidden">
+          <h2>No matches here</h2>
+          <p>Nothing was played on this map or in these dates.</p>
+          <div class="bar-group"><button class="btn" id="btn-reset-filters" type="button">Show all matches</button></div>
+        </div>
       </div>
 
       <div id="coach-body" class="hidden">
-        <!-- HOME -->
-        <section id="view-overview" class="view active">
-          <div class="coach-header-card">
-            <div class="coach-kpis" id="coach-kpis"></div>
-            <div class="coach-cards" id="coach-cards"></div>
-            <div class="coach-metric-detail hidden" id="coach-metric-detail"></div>
-          </div>
-
-          <div class="coach-pane coach-trends-box home-trends-strip" id="coach-trends-box">
-            <div class="coach-box-head">
-              <strong class="section-title">Form and trends</strong>
-              <button class="btn-ghost" id="btn-trends-expand" type="button" title="Expand trends">⤢ Expand</button>
-            </div>
-            <div id="coach-trends" class="coach-trends"></div>
-          </div>
-
-          <div id="home-session-strip" class="home-session-strip hidden"></div>
-
-          <div class="home-hub-grid" id="home-hub-grid"></div>
-
-          <div class="home-main-grid" id="home-main-grid">
-            <div class="overview-matches-box home-matches-col" id="home-matches-box">
-              <div class="coach-box-head">
-                <strong class="section-title">Recent matches</strong>
-                <div class="bar-group">
-                  <span class="meta-text" id="home-matches-hint">Last 5 · click to review</span>
-                  <button class="btn-ghost hidden" id="btn-matches-show-all" type="button"></button>
-                </div>
+        <!-- OVERVIEW -->
+        <section id="view-overview" class="view active" aria-label="Home">
+          <div class="page">
+            <div class="notice warn overview-notice hidden" id="reread-notice"><span id="reread-text"></span><button class="btn btn-sm" id="btn-reread" type="button">Read them again</button></div>
+            <div id="coach-lesson"></div>
+            <div class="home-cols">
+              <div>
+                <h2>Your skills, out of 100</h2>
+                <div class="rows" id="coach-cards"></div>
+                <h2 class="next-head">Your numbers</h2>
+                <div class="rows" id="coach-kpis"></div>
               </div>
-              <div id="overview-matches-cards" class="match-card-list"></div>
-              <div class="table-wrap hidden" id="overview-matches-table-wrap">
-                <table class="hl-table" id="overview-matches-table">
-                  <thead id="overview-matches-head"></thead>
-                  <tbody id="overview-matches-body"></tbody>
-                </table>
+              <div class="metric-detail" id="coach-metric-detail"></div>
+            </div>
+            <div class="home-cols section">
+              <div>
+                <div class="section-head"><h2>Recent matches</h2><button class="link-btn" type="button" data-jump-tab="matches">See all</button></div>
+                <p class="meta-text" id="home-session-strip"></p>
+                <div id="recent-matches"></div>
+              </div>
+              <div id="more-spots-part">
+                <div class="section-head"><h2>Fix after that</h2><button class="link-btn hidden" id="btn-more-spots" type="button"></button></div>
+                <div id="coach-weak-spots"></div>
               </div>
             </div>
+          </div>
+        </section>
 
-            <div class="coach-pane home-drills-col" id="home-drills-box">
-              <div class="coach-box-head">
-                <strong class="section-title">Drills</strong>
-                <span class="meta-text">What to practice first</span>
+        <!-- MATCHES -->
+        <section id="view-matches" class="view" aria-label="Matches">
+          <div class="rail-page">
+            <aside class="rail" id="coach-rail" aria-label="Your matches"></aside>
+            <div class="rail-main" id="rail-main">
+              <div class="page hidden" id="all-matches">
+                <h1>All matches</h1><p class="meta-text" id="matches-sub"></p>
+                <div class="table-wrap section"><table class="hl-table match-table" id="overview-matches-table"></table></div>
               </div>
-              <div id="coach-weak-spots" class="coach-spots"></div>
+              <div class="report" id="match-report"></div>
             </div>
           </div>
         </section>
 
         <!-- TACTICS -->
-        <section id="view-tactics" class="view">
-          <div class="subtab-strip" id="tactics-subtabs">
-            <button class="subtab-btn active" type="button" data-tactics-subtab="all">All tactics</button>
-            <button class="subtab-btn" type="button" data-tactics-subtab="discipline">Discipline</button>
-            <button class="subtab-btn" type="button" data-tactics-subtab="trades">Trades and clutches</button>
-            <button class="subtab-btn" type="button" data-tactics-subtab="sides">Sides and economy</button>
-            <button class="subtab-btn" type="button" data-tactics-subtab="utility">Utility</button>
-          </div>
-          <div class="tactics-board" id="tactics-board">
-            <div class="coach-section-panel">
-              <div id="tactics-stage" class="coach-extra-wrap"></div>
+        <section id="view-tactics" class="view" aria-label="Tactics">
+          <div class="page">
+            <div class="page-head"><h1>Tactics</h1></div>
+            <div class="choices sub-choices" id="tactics-subtabs">
+              <button class="choice" type="button" data-tactics-subtab="discipline">Discipline</button>
+              <button class="choice" type="button" data-tactics-subtab="trades">Trades and clutches</button>
+              <button class="choice" type="button" data-tactics-subtab="sides">Sides and money</button>
+              <button class="choice" type="button" data-tactics-subtab="utility">Grenades</button>
             </div>
+            <div id="tactics-stage"></div>
           </div>
         </section>
 
         <!-- MAPS -->
-        <section id="view-maps" class="view">
-          <div class="maps-split">
-            <div class="maps-rail">
-              <div class="maps-rail-head">
-                <strong class="section-title">Your maps</strong>
-                <span class="meta-text mono" id="maps-rail-count">0</span>
-              </div>
-              <div id="maps-rail"></div>
-            </div>
-            <div class="maps-stage">
-              <div id="maps-radar-stage"></div>
-            </div>
+        <section id="view-maps" class="view" aria-label="Maps">
+          <div class="side-layout">
+            <nav class="side-nav" id="maps-rail" aria-label="Your maps"></nav>
+            <div class="maps-stage" id="maps-radar-stage"></div>
           </div>
         </section>
       </div>
 
-      <!-- MECHANICS (Always unlocked even with 0 scanned demos) -->
-      <section id="view-mechanics" class="view">
-        <div id="mech-pane-spray" class="mech-pane coach-section-panel">
-          <div id="coach-spray-wrap" class="coach-spray-wrap"></div>
-        </div>
-
-        <div class="mech-bottom-grid">
-          <div id="mech-pane-weapons" class="mech-pane coach-section-panel">
-            <div class="coach-section-head">
-              <strong class="section-title">Weapons</strong>
-              <span class="meta-text">Click a spray weapon to see your pull-down</span>
+      <!-- AIM: practice works without any matches -->
+      <section id="view-mechanics" class="view" aria-label="Mechanics">
+        <div class="page">
+          
+          <div id="mech-pane-spray"><div id="coach-spray-wrap" class="coach-spray-wrap"></div></div>
+          <div id="mech-stats">
+            <div class="section">
+              <div class="section-head"><h2>Weapons</h2><span class="meta-text">Pick a weapon with spray data to see your pull-down above</span></div>
+              <div class="table-wrap">
+                <table class="hl-table" id="mech-weapons-table"><thead id="mech-weapons-head"></thead><tbody id="mech-weapons-body"></tbody></table>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table class="hl-table" id="mech-weapons-table">
-                <thead id="mech-weapons-head"></thead>
-                <tbody id="mech-weapons-body"></tbody>
-              </table>
+            <div class="cols-2 section">
+              <div class="section">
+                <div class="section-head"><h2>Where you hit, and from how far</h2></div>
+                <div id="coach-breakdowns"></div>
+              </div>
+              <div class="section" id="mech-benchmarks-wrap"></div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div id="mech-pane-aim" class="mech-pane">
-            <div class="mech-aim-grid">
-              <div class="coach-section-panel">
-                <div class="coach-section-head">
-                  <strong class="section-title">Hit areas and ranges</strong>
-                </div>
-                <div id="coach-breakdowns" class="coach-breakdowns"></div>
-              </div>
-              <div class="coach-section-panel">
-                <div id="mech-benchmarks-wrap"></div>
+      <!-- LIVE -->
+      <section id="view-live" class="view" aria-label="Live">
+        <div class="page">
+          <div class="page-head">
+            <div><h1>Live</h1><p class="meta-text" id="live-sub"></p></div>
+            <button class="btn" type="button" data-open-settings="set-overlay">Overlay settings</button>
+          </div>
+          <div class="live-grid">
+            <div class="section">
+              <div class="section-head"><h2>This match</h2><span class="meta-text" id="live-feed-count"></span></div>
+              <div id="live-tilt-banner" class="notice warn hidden"></div>
+              <div id="live-status-card" class="live-now hidden"></div>
+              <div id="live-round-feed"></div>
+            </div>
+            <div class="section">
+              <div class="section-head"><h2>In-game overlay</h2></div>
+              <p>Buy advice, what went wrong after a death, and a round summary, next to the scoreboard. It uses the data CS2 itself shares, so it's safe with VAC.</p>
+              <dl class="facts live-facts" id="live-facts"></dl>
+              <h3 class="sub-head">Try it on your screen</h3>
+              <div class="bar-group">
+                <button class="btn btn-sm" id="btn-overlay-test-buy" type="button">Buy phase</button>
+                <button class="btn btn-sm" id="btn-overlay-test-death" type="button">After a death</button>
+                <button class="btn btn-sm" id="btn-overlay-test" type="button">Round over</button>
+                <button class="link-btn" id="btn-overlay-hide" type="button">Hide it</button>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- LIVE (Always visible even with 0 scanned demos) -->
-      <section id="view-live" class="view">
-        <div class="live-grid">
-          <div class="live-feed-pane">
-            <div class="coach-section-head" style="padding:10px 14px;margin:0;">
-              <strong class="section-title">Round by round</strong>
-              <span class="meta-text mono" id="live-feed-count">0 rounds</span>
-            </div>
-            <div id="live-tilt-banner" class="live-tilt-banner hidden"></div>
-            <div id="live-status-card" class="live-status-card hidden"></div>
-            <div class="live-feed-list" id="live-round-feed">
-              <div class="view-empty-hint">Waiting for a match. Each round shows up here when it ends.</div>
-            </div>
-          </div>
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view" aria-label="Settings">
+        <div class="jump-page">
+          <nav class="side-nav jump" aria-label="Jump to">
+            <button class="side-btn" type="button" data-pane="set-matches">Matches</button>
+            <button class="side-btn" type="button" data-pane="set-overlay">Overlay</button>
+            <button class="side-btn" type="button" data-pane="set-app">Appearance</button>
+            <button class="side-btn" type="button" data-pane="set-game">CS2 and startup</button>
+            <button class="side-btn" type="button" data-pane="set-about">About</button>
+          <p class="save-state meta-text" id="save-state" role="status">Changes save by themselves.</p>
+          </nav>
+          <div id="settings-body">
 
-          <div class="live-controls-pane">
-            <div class="settings-card">
-              <div class="settings-card-head">
-                <strong>In-game overlay</strong>
-              </div>
-              <div class="setting-row">
-                <label for="btn-overlay-toggle">Show in game</label>
-                <div class="setting-ctrl">
-                  <button class="btn btn-sm btn-primary" id="btn-overlay-toggle" type="button">Overlay: on</button>
-                </div>
-              </div>
-              <div class="setting-row">
-                <label for="sel-overlay-corner">Position</label>
-                <div class="setting-ctrl">
-                  <select id="sel-overlay-corner" class="select" title="Top row sits beside the scoreboard. On 4:3 there is only room for one panel.">
-                    <option value="right-top">Top row, both sides</option>
-                    <option value="left-top">Top row, left only</option>
-                    <option value="right-mid">Side card</option>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-row">
-                <label for="btn-freezetime-tip-toggle">Tips from your demos</label>
-                <div class="setting-ctrl">
-                  <button class="btn btn-sm btn-primary" id="btn-freezetime-tip-toggle" type="button">Tips: on</button>
-                </div>
-              </div>
-              <div class="setting-row">
-                <label>Preview</label>
-                <div class="setting-ctrl">
-                  <button class="btn btn-sm" id="btn-overlay-test" type="button" title="Show an example round summary">Round over</button>
-                  <button class="btn btn-sm" id="btn-overlay-test-buy" type="button" title="Show an example buy phase">Buy phase</button>
-                  <button class="btn btn-sm" id="btn-overlay-test-death" type="button" title="Show an example after a death">Death</button>
-                  <button class="btn btn-sm" id="btn-overlay-hide" type="button">Hide</button>
-                </div>
+            <div class="side-pane" id="set-matches">
+              <h1>Matches</h1>
+              <div class="set-group">
+                <div class="set-row"><label for="set-auto_import_enabled">Add new matches automatically <small>Reads a replay as soon as you download it in CS2. ClipSharp does this instead while it's running.</small></label><input type="checkbox" id="set-auto_import_enabled" /></div>
+                <div class="set-row"><label for="set-backup_demos_enabled">Keep a copy of each replay <small>CS2 deletes old replays. <span id="backup-note"></span></small></label><input type="checkbox" id="set-backup_demos_enabled" /></div>
+                <div class="set-row"><span class="set-label">Read all demos again <small>Fills in newer stats, such as shot maps, for matches you added a while ago. Takes a few minutes.</small></span><button class="btn btn-sm" id="btn-rescan-all" type="button">Read again</button></div>
               </div>
             </div>
 
-            <div class="settings-card">
-              <div class="settings-card-head">
-                <strong>Status</strong>
+            <div class="side-pane" id="set-overlay">
+              <h1>Overlay</h1>
+              <div class="set-group">
+                <div class="set-row"><label for="set-overlay_enabled">Show the overlay in CS2</label><input type="checkbox" id="set-overlay_enabled" /></div>
+                <div class="set-row"><label for="sel-overlay-corner">Position <small id="ov-display-detail"></small></label>
+                  <select id="sel-overlay-corner" class="select">
+                    <option value="right-top">Both sides of the scoreboard</option>
+                    <option value="left-top">Left of the scoreboard</option>
+                    <option value="right-mid">Right edge of the screen</option>
+                  </select></div>
+                <div class="set-row"><label for="set-freezetime_tip_enabled">Tips from your own matches <small>One reminder in the buy phase, based on what you often get wrong.</small></label><input type="checkbox" id="set-freezetime_tip_enabled" /></div>
+                <div class="set-row"><label for="set-overlay_hotkey">Shortcut to show or hide it <small id="ov-hotkey-detail"></small></label><input type="text" class="input" id="set-overlay_hotkey" placeholder="Ctrl+Alt+O" readonly /></div>
               </div>
-              <div class="setting-row">
-                <label>Screen</label>
-                <div class="setting-ctrl meta-text mono" id="ov-display-detail">—</div>
+            </div>
+
+            <div class="side-pane" id="set-app">
+              <h1>Appearance</h1>
+              <div id="look-choice"></div>
+            </div>
+
+            <div class="side-pane" id="set-game">
+              <h1>CS2 and startup</h1>
+              <div class="set-group">
+                <div class="set-row"><label for="set-gsi_enabled">Connect to CS2 while you play <small>Needed for the Live page and the overlay. Adds one small file to CS2's cfg folder. <span id="ov-gsi-detail"></span></small></label><input type="checkbox" id="set-gsi_enabled" /></div>
+                <div class="set-row"><label for="set-csgo_dir_override">CS2 folder <small id="csgo-dir-note"></small></label><span class="path-pick"><input id="set-csgo_dir_override" class="input" type="text" placeholder="Automatic" /><button class="btn btn-sm" id="btn-browse-csgo" type="button">Change</button></span></div>
+                <div class="set-row"><label for="set-launch_on_boot">Start with Windows <small>Opens in the tray.</small></label><input type="checkbox" id="set-launch_on_boot" /></div>
               </div>
-              <div class="setting-row">
-                <label>Overlay shortcut</label>
-                <div class="setting-ctrl meta-text mono" id="ov-hotkey-detail">—</div>
+            </div>
+
+            <div class="side-pane" id="set-about">
+              <h1>About CoachSharp</h1>
+              <p class="meta-text" id="about-version"></p>
+              <div class="set-group about">
+                <h2>Where the numbers come from</h2>
+                <p>Everything is worked out on this PC from your replay files. Nothing is uploaded. On Home, pick a number to see what it means and how to improve it.</p>
+                <h2>Is it safe with VAC?</h2>
+                <p>Yes. CoachSharp never touches the game. The overlay is a separate window, and it only gets the data CS2 sends to stream tools.</p>
+                <h2>ClipSharp</h2>
+                <p>Both apps share one list of matches. Add a match in one and the other has it too.</p>
               </div>
-              <div class="setting-row">
-                <label>CS2 connection</label>
-                <div class="setting-ctrl meta-text mono" id="ov-gsi-detail">—</div>
+              <div class="bar-group set-actions">
+                <button class="btn btn-sm" type="button" data-open-url="https://github.com/irinikoni/csharp-suite">Open GitHub</button>
               </div>
-              <div class="setting-row">
-                <label>Auto-import</label>
-                <div class="setting-ctrl meta-text" id="ov-autoimport-detail">Checking…</div>
-              </div>
-              <div class="setting-row">
-                <label>Demo backups</label>
-                <div class="setting-ctrl meta-text mono live-path" id="ov-backup-dir">—</div>
-              </div>
+              <p class="meta-text set-note">CoachSharp is not affiliated with Valve. Counter-Strike and Steam are trademarks of Valve Corporation.</p>
             </div>
           </div>
         </div>
@@ -310,46 +294,23 @@
     </main>
   </div>
 
-  <!-- SINGLE-MATCH SLIDE-OVER DRAWER -->
-  <div id="match-drawer-backdrop" class="match-drawer-backdrop hidden"></div>
-  <aside id="match-drawer" class="match-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="match-drawer-title">
-    <div class="match-drawer-head">
-      <div class="match-drawer-title" id="match-drawer-title">Match report</div>
-      <button class="btn btn-sm" id="btn-close-match-drawer" type="button">Close</button>
-    </div>
-    <div class="match-drawer-body" id="match-drawer-body"></div>
-  </aside>
+  <!-- Match report -->
 
-  <!-- HELP MODAL -->
-  <div id="modal-coach-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="coach-help-title">
-    <div class="modal-backdrop" data-close-modal="modal-coach-help"></div>
-    <div class="modal-box">
-      <div class="modal-head">
-        <strong id="coach-help-title">How CoachSharp works</strong>
-        <button class="btn btn-sm" id="btn-close-coach-help" type="button">Close</button>
-      </div>
-      <div class="help-list">
-        <div class="help-item"><strong>Works with ClipSharp:</strong> Both apps use the same match database (<code>matches.db</code>) and demo folder, so a scan here updates ClipSharp too.</div>
-        <div class="help-item"><strong>Auto-import:</strong> Without ClipSharp, CoachSharp watches CS2's <code>replays/</code> folder, backs up new <code>.dem</code> files and scans them.</div>
-        <div class="help-item"><strong>In-game overlay:</strong> Buy advice, a death review and a round summary beside the scoreboard. It gets this from CS2's own Game State Integration feed (port <code>30078</code>), and clicks pass through it. It never reads or changes the game, so it's safe with VAC.</div>
-        <div class="help-item"><strong>Where your shots landed:</strong> Open a match to see where you hit, how you missed and where you got hit. This comes from the demo, so it's only there after the match. Scan older matches again to fill it in.</div>
-        <div class="help-item"><strong>Placement:</strong> The overlay reads your resolution and HUD settings and stays clear of the radar, scoreboard, killfeed and buy menu.</div>
-      </div>
-    </div>
-  </div>
-
-  <div id="post-match-card" class="post-match-card hidden" role="status" aria-live="polite"></div>
+  <div id="post-match-card" class="post-match hidden" role="status" aria-live="polite"></div>
   <div id="spark-tooltip" class="spark-tooltip hidden" role="tooltip"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="js/aim-review.js"></script>
   <script src="js/coach-app.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/aim-review.js"></script>
   <script src="js/trends.js"></script>
   <script src="js/source2-sim.js"></script>
   <script src="js/practice-modes.js"></script>
   <script src="js/spray.js"></script>
   <script src="js/coach-extra.js"></script>
   <script src="js/coach.js"></script>
+  <script src="js/match-report.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/setup.js"></script>
 </body>
 </html>

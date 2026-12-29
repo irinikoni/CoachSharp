@@ -6,20 +6,6 @@ using CoachSharp.Core.Win32;
 
 namespace CoachSharp.App;
 
-internal sealed record OverlayDisplaySnapshot(
-    int MonitorWidth,
-    int MonitorHeight,
-    double DpiScale,
-    int DpiPct,
-    bool Cs2Detected,
-    int ViewportWidth,
-    int ViewportHeight,
-    string AspectLabel,
-    string ResolvedZone,
-    double EffectiveScale,
-    bool ShiftedForSafety,
-    string? Cs2VideoRes);
-
 /// <summary>
 /// External click-through overlay: up to two see-through panels in the free parts of CS2's top row.
 /// Uses <c>WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED</c> windows and

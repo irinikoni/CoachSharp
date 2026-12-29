@@ -646,7 +646,7 @@ public sealed class CoreContractTests
         Assert.NotNull(received);
         Assert.Equal("ok", received!.Severity);
         Assert.Empty(received.Issues);
-        Assert.Contains("2K", received.Headline);
+        Assert.Contains("2 kills, 154 damage", received.Headline);
     }
 
     [Fact]

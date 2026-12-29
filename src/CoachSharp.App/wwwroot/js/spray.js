@@ -328,10 +328,10 @@ function playSprayShotTick(bulletNum, weaponKey) {
 
 function renderSprayModeSwitch(activeMode) {
   const modes = [
-    ["analysis", "Match analysis"],
-    ["practice", "2D Practice"],
-    ["strafe", "Counter-Strafe"],
-    ["duel", "Peek Duel"],
+    ["analysis", "Your spray"],
+    ["practice", "Spray practice"],
+    ["strafe", "Stopping practice"],
+    ["duel", "Duel practice"],
   ];
   return `
     <div class="spray-mode-switch" role="tablist">${modes.map(([id, lbl]) => {
@@ -361,7 +361,7 @@ function renderCoachSpray() {
     if (typeof renderPeekDuelMode === "function") {
       renderPeekDuelMode(wrap, r);
     } else {
-      wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("duel")}</div></div><div class="view-empty-hint">Peek Duel didn't load.</div>`;
+      wrap.innerHTML = `<div class="spray-toolbar"><div class="bar-group">${renderSprayModeSwitch("duel")}</div></div><div class="view-empty-hint">Duel practice didn't load. Restart CoachSharp.</div>`;
       wrap.querySelectorAll("[data-spray-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.coachSprayMode = btn.dataset.sprayMode;
@@ -436,7 +436,7 @@ function renderCoachSpray() {
     }
     if (errs.length) {
       const avg = errs.reduce((a, b) => a + b, 0) / errs.length;
-      avgErrTxt = `<span class="spray-err-pill" title="How far off you were on average, bullets 2 to 10">Average error ${avg.toFixed(1)}° (bullets 2–10)</span>`;
+      avgErrTxt = `<span class="spray-err" title="How far off you were on average, bullets 2 to 10">${avg.toFixed(1)}° off on average</span>`;
     }
   }
 
@@ -445,7 +445,7 @@ function renderCoachSpray() {
     const hasRef = Boolean(IDEAL_SPRAY_PATTERNS[id]);
     const label = IDEAL_SPRAY_PATTERNS[id]?.label || (typeof csWeaponName === "function" ? csWeaponName(id) : id);
     const wIco = typeof csWeaponIcon === "function" ? csWeaponIcon(id) : "";
-    return `<button class="spray-pill${id === selId ? " active" : ""}" data-spray-wpn="${esc(id)}" title="${hasData ? "From your demos" : "No data from your demos yet"}${hasRef ? " · has an ideal pattern" : ""}">${wIco}<span>${esc(label)}${!hasData && hasRef ? " ★" : ""}</span></button>`;
+    return `<button class="spray-pill${id === selId ? " active" : ""}" data-spray-wpn="${esc(id)}" title="${hasData ? "From your demos" : "No data from your demos yet"}${hasRef ? " · has an ideal pattern" : ""}">${wIco}<span>${esc(label)}${!hasData && hasRef ? "" : ""}</span></button>`;
   }).join("");
 
   const idealNodes = idealMapped.map((p) =>
@@ -459,7 +459,7 @@ function renderCoachSpray() {
     ? pts.map((p) => {
         const cls = sprayHitClass(p.hit_pct);
         const idp = idealByBullet.get(p.bullet);
-        let errCell = `<span class="meta-text num">—</span>`;
+        let errCell = `<span class="meta-text num">–</span>`;
         if (idp && p.bullet >= 2) {
           const dd = p.avg_pull_down_deg - idp.ideal_down;
           const eCls = Math.abs(dd) <= 1.2 ? "spray-delta-ok" : Math.abs(dd) <= 2.6 ? "spray-delta-mid" : "spray-delta-err";
@@ -481,20 +481,20 @@ function renderCoachSpray() {
           <span class="meta-text num">ref</span>
           <span class="meta-text num">↓${p.ideal_down.toFixed(1)}°</span>
           <span class="meta-text num">${p.ideal_horiz >= 0 ? "→" : "←"}${Math.abs(p.ideal_horiz).toFixed(1)}°</span>
-          <span class="meta-text num">—</span>
+          <span class="meta-text num">–</span>
         </div>`).join("")
-      : `<div class="meta-text" style="padding:8px;">Scan your demos to see your spray.</div>`;
+      : `<div class="meta-text" style="padding:8px;">Add matches to see your own spray here.</div>`;
 
   const totalSamples = pts[0]?.samples || 0;
   const displayName = idealRef?.label || (typeof csWeaponName === "function" ? csWeaponName(selId) : selId.toUpperCase());
   const idealToggle = idealRef && pts.length
-    ? `<button class="btn btn-sm${showIdeal ? " btn-sib-active" : ""}" id="btn-spray-toggle-ideal" type="button">Ideal</button>` +
-      `<button class="btn btn-sm${state.coachSprayFullMag ? " btn-sib-active" : ""}" id="btn-spray-full-mag" type="button" title="Switch between bullets 1–${maxUserBullet} and the full mag (1–${idealRef.pts.length})">${state.coachSprayFullMag ? `1–${idealRef.pts.length}` : `1–${maxUserBullet}`}</button>`
+    ? `<button class="btn btn-sm${showIdeal ? " btn-sib-active" : ""}" id="btn-spray-toggle-ideal" type="button" aria-pressed="${showIdeal}">Show ideal path</button>` +
+      `<button class="btn btn-sm${state.coachSprayFullMag ? " btn-sib-active" : ""}" id="btn-spray-full-mag" type="button" title="Switch between bullets 1–${maxUserBullet} and the full mag (1–${idealRef.pts.length})">Whole magazine</button>`
     : "";
 
   const modeSwitch = renderSprayModeSwitch("analysis");
   const commNote = idealRef?.community
-    ? `<div class="spray-community-note">Community-made recoil pattern for <strong>${esc(displayName)}</strong>. Approximate path for muscle-memory practice.</div>`
+    ? `<div class="spray-community-note">The ideal path for this weapon comes from the community and is approximate.</div>`
     : "";
 
   wrap.innerHTML = `
@@ -506,16 +506,16 @@ function renderCoachSpray() {
         ${avgErrTxt}
       </div>
       <div class="spray-legend">
-        ${pts.length ? `<span><span class="spray-leg-dot" style="background:var(--accent)"></span>Your pull (${totalSamples} bursts)</span>` : ""}
-        ${showIdeal ? `<span><span class="spray-leg-dot ideal"></span>Ideal (${esc(idealRef.meta)})</span>` : ""}
+        ${pts.length ? `<span><span class="spray-leg-dot" style="background:var(--warn)"></span>You, ${totalSamples} sprays</span>` : ""}
+        ${showIdeal ? `<span><span class="spray-leg-dot ideal"></span>Ideal</span>` : ""}
       </div>
     </div>
     ${commNote}
     <div class="spray-grid">
       <div class="spray-panel">
         <div class="spray-panel-head">
-          <strong class="spark-label">${esc(displayName)} Mouse Pull-Down Path</strong>
-          <span class="meta-text mono">max ↓${maxDown.toFixed(1)}° · ±${maxHoriz.toFixed(1)}°</span>
+          <strong class="spark-label">How you move the mouse</strong>
+          <span class="meta-text mono">Degrees from your first bullet</span>
         </div>
         <div class="spray-canvas" id="spray-canvas">
           <span class="spray-axis-lbl top">0° (#1)</span>
@@ -523,8 +523,8 @@ function renderCoachSpray() {
           <span class="spray-axis-lbl left">← ${maxHoriz.toFixed(1)}°</span>
           <span class="spray-axis-lbl right">→ ${maxHoriz.toFixed(1)}°</span>
           <svg class="spray-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-            ${polyIdeal ? `<polyline fill="none" stroke="rgba(56,189,248,0.75)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${polyIdeal}"/>` : ""}
-            ${polyUser ? `<polyline fill="none" stroke="rgba(245,158,11,0.8)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${polyUser}"/>` : ""}
+            ${polyIdeal ? `<polyline fill="none" stroke="rgba(103,193,245,0.75)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${polyIdeal}"/>` : ""}
+            ${polyUser ? `<polyline fill="none" stroke="rgba(251,191,36,0.8)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${polyUser}"/>` : ""}
           </svg>
           ${idealNodes}
           ${userNodes}
@@ -532,8 +532,8 @@ function renderCoachSpray() {
       </div>
       <div class="spray-panel">
         <div class="spray-panel-head">
-          <strong class="spark-label">${pts.length ? "Hit rate & pull error by bullet" : "Ideal pull-down by bullet"}</strong>
-          <span class="meta-text mono">${pts.length ? "Δ↓ vs ideal (− = too little)" : esc(idealRef?.meta || "")}</span>
+          <strong class="spark-label">${pts.length ? "Bullet by bullet" : "Ideal pull-down by bullet"}</strong>
+          <span class="meta-text mono">${pts.length ? "Hits, pull-down, and how far off the ideal" : esc(idealRef?.meta || "")}</span>
         </div>
         <div class="spray-bars">${bars}</div>
       </div>
@@ -549,7 +549,7 @@ function renderCoachSpray() {
     if ((!p && !idp) || !evt) return;
     const tip = $("spark-tooltip");
     if (p) {
-      const col = p.hit_pct >= 35 ? "var(--ok)" : p.hit_pct >= 18 ? "var(--accent-hi)" : "var(--err)";
+      const col = p.hit_pct >= 35 ? "var(--good)" : p.hit_pct >= 18 ? "var(--warn)" : "var(--bad)";
       const errBlock = idp
         ? `<div class="stt-kv"><span class="stt-k">Ideal ↓</span><span class="stt-v" style="color:var(--blue)">${idp.ideal_down.toFixed(2)}°</span></div>
            <div class="stt-kv"><span class="stt-k">Ideal →</span><span class="stt-v" style="color:var(--blue)">${idp.ideal_horiz >= 0 ? "+" : ""}${idp.ideal_horiz.toFixed(2)}°</span></div>
@@ -557,7 +557,7 @@ function renderCoachSpray() {
            <div class="stt-kv"><span class="stt-k">Δ→ err</span><span class="stt-v">${(p.avg_horiz_deg - idp.ideal_horiz >= 0 ? "+" : "")}${(p.avg_horiz_deg - idp.ideal_horiz).toFixed(2)}°</span></div>`
         : "";
       tip.innerHTML = `
-        <div class="stt-head"><span class="stt-map">${esc(displayName)} · Bullet #${p.bullet}</span><span class="stt-date">${p.samples} shots</span></div>
+        <div class="stt-head"><span class="stt-map">${esc(displayName)}, bullet ${p.bullet}</span><span class="stt-date">${p.samples} shots</span></div>
         <div class="stt-primary"><span class="stt-pri-lbl">Hit rate</span><span class="stt-pri-val" style="color:${col}">${p.hit_pct.toFixed(1)}%</span></div>
         <div class="stt-grid">
           <div class="stt-kv"><span class="stt-k">Hits</span><span class="stt-v">${p.hits}/${p.samples}</span></div>
@@ -684,8 +684,8 @@ function buildSprayPracticeSuggestions(r) {
     if ((p.k !== "k" && p.k !== "d") || !p.dm || p.dm < 3 || p.dm > 75) continue;
     const callout = resolveCallout(p.map, p.x, p.y);
     const side = p.s === 3 ? "CT" : p.s === 2 ? "T" : "";
-    const mapPretty = String(p.map || "").replace(/^(de|cs)_/, "");
-    const zone = callout ? `${mapPretty} · ${callout}` : mapPretty;
+    const mapPretty = shortMap(p.map);
+    const zone = callout ? `${mapPretty}, ${callout}` : mapPretty;
     const distBucket = p.dm < 12 ? "close" : p.dm < 24 ? "mid" : "long";
     const key = `${p.map}|${callout || "any"}|${side}|${distBucket}`;
     let b = buckets.get(key);
@@ -745,10 +745,10 @@ function renderSprayPractice(wrap, r) {
   const hitRadiusDeg = Math.max(0.38, Math.min(2.6, Math.atan2(0.28, distM) * (180 / Math.PI)));
   const nearRadiusDeg = hitRadiusDeg * 1.9;
   const distPreset = [
-    [8, "8m Close"],
-    [16, "16m Mid"],
-    [28, "28m Long"],
-    [38, "38m A Long"],
+    [8, "Close, 8 m"],
+    [16, "Medium, 16 m"],
+    [28, "Long, 28 m"],
+    [38, "Very long, 38 m"],
   ];
 
   const suggestions = buildSprayPracticeSuggestions(r);
@@ -766,9 +766,9 @@ function renderSprayPractice(wrap, r) {
   }
 
   const userWpn = (r?.weapons || []).find((w) => w.weapon === selId);
-  const matchSprayPct = userWpn && typeof userWpn.spray_acc_pct === "number" ? `${userWpn.spray_acc_pct.toFixed(1)}%` : "—";
+  const matchSprayPct = userWpn && typeof userWpn.spray_acc_pct === "number" ? `${userWpn.spray_acc_pct.toFixed(1)}%` : "–";
   const bestKey = `${selId}:${distM}`;
-  const bestPct = state.sprayBestScores[bestKey] != null ? `${state.sprayBestScores[bestKey].toFixed(0)}%` : "—";
+  const bestPct = state.sprayBestScores[bestKey] != null ? `${state.sprayBestScores[bestKey].toFixed(0)}%` : "–";
 
   const modeSwitch = renderSprayModeSwitch("practice");
   const audioOn = isSprayAudioEnabled();
@@ -783,11 +783,11 @@ function renderSprayPractice(wrap, r) {
     `<button class="spray-pill${distM === m ? " active" : ""}" type="button" data-spray-dist="${m}">${lbl}</button>`).join("");
 
   const commNote = pat.community
-    ? `<div class="spray-community-note">Community-made recoil pattern for <strong>${esc(pat.label)}</strong>. Approximate path for muscle-memory practice.</div>`
+    ? `<div class="spray-community-note">The ideal path for this weapon comes from the community and is approximate.</div>`
     : "";
 
   const ctxNote = state.sprayContextLabel
-    ? `<div class="spray-community-note" style="border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);">Drilling <strong>${esc(state.sprayContextLabel)}</strong> at <strong>${distM}m</strong> (target radius <strong>${hitRadiusDeg.toFixed(2)}°</strong>)</div>`
+    ? `<div class="spray-community-note">Practicing your fights at <strong>${esc(state.sprayContextLabel)}</strong>, ${distM} m away</div>`
     : "";
 
   const sugHtml = suggestions.length
@@ -799,9 +799,9 @@ function renderSprayPractice(wrap, r) {
           return `<button class="spray-sug-item" type="button" data-train-sug-wpn="${esc(s.weapon)}" data-train-sug-dist="${s.distM}" data-train-sug-lbl="${esc(label)}">
             <div class="spray-sug-top">
               <span class="spray-sug-loc">${esc(label)}</span>
-              <span class="spray-sug-kd mono">${s.kills}K / ${s.deaths}D</span>
+              <span class="spray-sug-kd mono">${plural(s.kills, "kill")}, ${plural(s.deaths, "death")}</span>
             </div>
-            <div class="spray-sug-sub">Avg ${s.distM}m · ${s.hasHeldData ? `Held ${esc(wLbl)} · ` : ""}Drill ${esc(wLbl)} @ ${s.distM}m →</div>
+            <div class="spray-sug-sub">Practice ${esc(wLbl)} at ${s.distM} m</div>
           </button>`;
         }).join("")}
       </div>`
@@ -816,11 +816,11 @@ function renderSprayPractice(wrap, r) {
       <div class="bar-group">
         <div class="spray-range-pills">${rangePills}</div>
         <label class="meta-text" title="${cfg.found ? `Loaded from ${cfg.source} (m_yaw ${cfg.m_yaw})` : "Enter your in-game CS2 sensitivity"}">
-          Sens <input type="number" id="inp-spray-sens" class="spray-sens-input" step="0.05" min="0.05" max="20" value="${Number(cfg.sensitivity).toFixed(2)}" />
+          Sensitivity <input type="number" id="inp-spray-sens" class="spray-sens-input" step="0.05" min="0.05" max="20" value="${Number(cfg.sensitivity).toFixed(2)}" />
         </label>
-        <button class="btn btn-sm${state.sprayGhostGuide ? " btn-sib-active" : ""}" id="btn-spray-ghost" type="button">Ghost</button>
-        <button class="btn btn-sm${state.sprayFollowRecoil ? " btn-sib-active" : ""}" id="btn-spray-follow" type="button" title="Crosshair follows recoil, like cl_crosshair_recoil">Follow</button>
-        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Sound at the weapon's fire rate">${audioOn ? "Audio: On" : "Audio: Off"}</button>
+        <button class="btn btn-sm${state.sprayGhostGuide ? " btn-sib-active" : ""}" id="btn-spray-ghost" type="button" aria-pressed="${Boolean(state.sprayGhostGuide)}">Show ideal path</button>
+        <button class="btn btn-sm${state.sprayFollowRecoil ? " btn-sib-active" : ""}" id="btn-spray-follow" type="button" title="Crosshair follows recoil, like cl_crosshair_recoil" aria-pressed="${Boolean(state.sprayFollowRecoil)}">Crosshair follows recoil</button>
+        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Sound at the weapon's fire rate">${audioOn ? "Sound on" : "Sound off"}</button>
         <button class="btn btn-sm" id="btn-spray-reset" type="button">Reset</button>
       </div>
     </div>
@@ -830,30 +830,27 @@ function renderSprayPractice(wrap, r) {
       <div class="spray-practice-stage" id="spray-practice-stage">
         <canvas class="spray-practice-canvas" id="spray-practice-canvas"></canvas>
         <div class="spray-practice-overlay" id="spray-practice-overlay">
-          <strong>Click to practice ${esc(pat.label)} @ ${distM}m</strong>
-          <span class="meta-text">Hold left-click to spray · Uses raw mouse input (${cfg.found ? "CS2 sens synced" : "m_yaw 0.022"}) · Press Esc to leave</span>
+          <strong>Click to start</strong>
+          <span class="meta-text">Hold left-click to spray and pull down to stay on target. Esc to stop.${cfg.found ? " Your CS2 sensitivity is already set." : ""}</span>
         </div>
       </div>
       <div class="spray-practice-sidebar">
-        <div class="coach-section-head" style="margin:0;padding-bottom:6px;">
-          <strong class="section-title">${esc(pat.label)} · ${distM}m</strong>
-          <span class="meta-text mono">${pat.pts.length} rds · ${pat.rpm} RPM</span>
+        <div class="section-head">
+          <h2>${esc(pat.label)} at ${distM} m</h2>
+          <span class="meta-text">${pat.pts.length} bullets</span>
         </div>
         <div class="spray-stat-grid">
-          <div class="spray-stat-box"><span class="spray-stat-k">Spray hit %</span><span class="spray-stat-v mono" id="sp-hit-pct">—</span></div>
+          <div class="spray-stat-box"><span class="spray-stat-k">Hit rate</span><span class="spray-stat-v mono" id="sp-hit-pct">–</span></div>
           <div class="spray-stat-box"><span class="spray-stat-k">Bullets hit</span><span class="spray-stat-v mono" id="sp-hits">0 / ${pat.pts.length}</span></div>
-          <div class="spray-stat-box"><span class="spray-stat-k">Average error</span><span class="spray-stat-v mono" id="sp-err">—</span></div>
-          <div class="spray-stat-box"><span class="spray-stat-k">Best @ ${distM}m</span><span class="spray-stat-v mono" id="sp-best">${esc(bestPct)}</span></div>
+          <div class="spray-stat-box"><span class="spray-stat-k">Average error</span><span class="spray-stat-v mono" id="sp-err">–</span></div>
+          <div class="spray-stat-box"><span class="spray-stat-k">Best at ${distM} m</span><span class="spray-stat-v mono" id="sp-best">${esc(bestPct)}</span></div>
         </div>
         <div class="spray-stat-box">
           <span class="spray-stat-k">Your spray accuracy in matches</span>
           <span class="spray-stat-v mono">${esc(matchSprayPct)}</span>
-          <span class="meta-text" style="font-size:11px;">From your demos, bullet 4 on</span>
+          <span class="meta-text">From your demos, bullet 4 on</span>
         </div>
         ${sugHtml}
-        <div class="meta-text" style="font-size:11px;line-height:1.4;">
-          Target size <code>${hitRadiusDeg.toFixed(2)}°</code> (${distM}m torso). Mouse movement matches CS2 with <code>m_rawinput 1</code> on.
-        </div>
       </div>
     </div>`;
 
@@ -894,11 +891,11 @@ function renderSprayPractice(wrap, r) {
     const pct = total > 0 ? (hits / total) * 100 : null;
     const avgErr = total > 0 ? impacts.reduce((s, x) => s + x.errDeg, 0) / total : null;
     if (hitPctEl) {
-      hitPctEl.textContent = pct != null ? `${pct.toFixed(0)}%` : "—";
-      hitPctEl.style.color = pct == null ? "" : pct >= 70 ? "#10B981" : pct >= 45 ? "#F59E0B" : "#EF4444";
+      hitPctEl.textContent = pct != null ? `${pct.toFixed(0)}%` : "–";
+      hitPctEl.style.color = pct == null ? "" : pct >= 70 ? "#10B981" : pct >= 45 ? "#FBBF24" : "#F0625A";
     }
     if (hitsEl) hitsEl.textContent = `${hits} / ${total || pat.pts.length}`;
-    if (errEl) errEl.textContent = avgErr != null ? `${avgErr.toFixed(2)}°` : "—";
+    if (errEl) errEl.textContent = avgErr != null ? `${avgErr.toFixed(2)}°` : "–";
     if (!firing && total >= 6 && pct != null) {
       const prev = state.sprayBestScores[bestKey] || 0;
       if (pct > prev) {
@@ -1078,7 +1075,7 @@ function renderSprayPractice(wrap, r) {
       ctx.arc(gx, gy, 7.5, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(245, 158, 11, 0.18)";
       ctx.fill();
-      ctx.strokeStyle = "#F59E0B";
+      ctx.strokeStyle = "#FBBF24";
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -1089,7 +1086,7 @@ function renderSprayPractice(wrap, r) {
       const iy = wy(imp.yDeg);
       ctx.beginPath();
       ctx.arc(ix, iy, 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = imp.headshot ? "#38BDF8" : imp.hit ? "#10B981" : imp.near ? "#F59E0B" : "#EF4444";
+      ctx.fillStyle = imp.headshot ? "#67C1F5" : imp.hit ? "#10B981" : imp.near ? "#FBBF24" : "#F0625A";
       ctx.fill();
     }
 
@@ -1133,8 +1130,8 @@ function renderSprayPractice(wrap, r) {
 
     // HUD counter inside canvas
     ctx.fillStyle = "rgba(232,236,243,0.75)";
-    ctx.font = "600 11px 'JetBrains Mono', monospace";
-    ctx.fillText(`AMMO ${Math.max(0, pat.pts.length - bulletIdx)}/${pat.pts.length} · ${distM}m`, 12, 20);
+    ctx.font = "600 11px 'Albert Sans', 'Segoe UI', sans-serif";
+    ctx.fillText(`${Math.max(0, pat.pts.length - bulletIdx)} / ${pat.pts.length}`, 12, 20);
     if (locked) {
       ctx.fillStyle = "rgba(16,185,129,0.85)";
       ctx.fillText("ESC TO LEAVE", w - 178, 20);
@@ -1252,7 +1249,7 @@ function renderSprayPractice(wrap, r) {
     const btn = e.currentTarget;
     btn.classList.toggle("btn-sib-active", next);
     btn.setAttribute("aria-pressed", next ? "true" : "false");
-    btn.textContent = next ? "Audio: On" : "Audio: Off";
+    btn.textContent = next ? "Sound on" : "Sound off";
     if (next) {
       ensureSprayAudioContext();
       playSprayShotTick(1);
@@ -1451,18 +1448,18 @@ function buildStrafeSparklineSvg(shots) {
     const clampedPct = Math.max(0, Math.min(100, s.pct));
     const bh = Math.max(3, (clampedPct / 100) * plotH);
     const by = padTop + plotH - bh;
-    const fill = s.accurate ? "#10B981" : "#EF4444";
+    const fill = s.accurate ? "#10B981" : "#F0625A";
     const lbl = `${Math.round(s.speed)} u/s (${s.pct.toFixed(0)}%) · ${s.timingText}`;
     slots.push(
       `<g><title>${esc(lbl)}</title>` +
       `<rect x="${x.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${fill}" fill-opacity="0.88"/>` +
-      `<text x="${(x + barW / 2).toFixed(1)}" y="${(h - 2).toFixed(1)}" text-anchor="middle" font-size="8" fill="#8792A4" font-family="JetBrains Mono, monospace">${Math.round(s.pct)}</text></g>`
+      `<text x="${(x + barW / 2).toFixed(1)}" y="${(h - 2).toFixed(1)}" text-anchor="middle" font-size="8" fill="#8E99AB" font-family="inherit">${Math.round(s.pct)}</text></g>`
     );
   }
 
   return `<svg class="spray-strafe-spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="Last 10 counter-strafe shots as percent of max speed">
     <line x1="${padX}" y1="${threshY.toFixed(1)}" x2="${w - padX}" y2="${threshY.toFixed(1)}" stroke="rgba(16,185,129,0.75)" stroke-width="1" stroke-dasharray="3 3"/>
-    <text x="${w - padX}" y="${(threshY - 2.5).toFixed(1)}" text-anchor="end" font-size="7.5" fill="#10B981" font-family="JetBrains Mono, monospace">34%</text>
+    <text x="${w - padX}" y="${(threshY - 2.5).toFixed(1)}" text-anchor="end" font-size="7.5" fill="#10B981" font-family="inherit">34%</text>
     ${slots.join("")}
   </svg>`;
 }
@@ -1485,7 +1482,7 @@ function renderCounterStrafe(wrap) {
     return `<option value="${esc(k)}"${k === speedKey ? " selected" : ""}>${esc(lbl)}</option>`;
   }).join("");
 
-  const displayLabel = speedKey === "knife_250" ? "250 u/s Cap" : (IDEAL_SPRAY_PATTERNS[speedKey]?.label || speedKey);
+  const displayLabel = speedKey === "knife_250" ? "Knife speed" : (IDEAL_SPRAY_PATTERNS[speedKey]?.label || speedKey);
 
   wrap.innerHTML = `
     <div class="spray-toolbar">
@@ -1496,7 +1493,7 @@ function renderCounterStrafe(wrap) {
         </label>
       </div>
       <div class="bar-group">
-        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Click sound when you shoot">${audioOn ? "Audio: On" : "Audio: Off"}</button>
+        <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}" title="Click sound when you shoot">${audioOn ? "Sound on" : "Sound off"}</button>
         <button class="btn btn-sm" id="btn-strafe-reset" type="button">Reset</button>
       </div>
     </div>
@@ -1508,8 +1505,8 @@ function renderCounterStrafe(wrap) {
             <span class="spray-keycap" id="cs-key-d">D</span>
           </div>
           <div class="spray-strafe-live">
-            <span class="spray-strafe-vel mono" id="cs-live-vel">0 u/s · 0%</span>
-            <span class="spray-strafe-badge is-ok" id="cs-live-badge">ACCURATE</span>
+            <span class="spray-strafe-vel mono" id="cs-live-vel">0 u/s, 0%</span>
+            <span class="spray-strafe-badge is-ok" id="cs-live-badge">Accurate</span>
           </div>
         </div>
         <div class="spray-vel-meter">
@@ -1532,41 +1529,38 @@ function renderCounterStrafe(wrap) {
         </div>
       </div>
       <div class="spray-practice-sidebar">
-        <div class="coach-section-head" style="margin:0;padding-bottom:6px;">
-          <strong class="section-title">${esc(displayLabel)} · Counter-Strafe</strong>
-          <span class="meta-text mono">≤ ${accSpeed} u/s (34%)</span>
+        <div class="section-head">
+          <h2>${esc(displayLabel)}</h2>
+          <span class="meta-text">Accurate below ${accSpeed} u/s</span>
         </div>
         <div class="spray-stat-grid">
           <div class="spray-stat-box">
             <span class="spray-stat-k">Speed left</span>
-            <span class="spray-stat-v mono" id="cs-stat-speed">—</span>
-            <span class="meta-text" id="cs-stat-acc" style="font-size:11px;">No shots yet</span>
+            <span class="spray-stat-v mono" id="cs-stat-speed">–</span>
+            <span class="meta-text" id="cs-stat-acc">No shots yet</span>
           </div>
           <div class="spray-stat-box">
-            <span class="spray-stat-k">Release → Tap</span>
-            <span class="spray-stat-v mono" id="cs-stat-tap">—</span>
-            <span class="meta-text" id="cs-stat-kind" style="font-size:11px;">Aim for 0 to 80 ms</span>
+            <span class="spray-stat-k">Between the keys</span>
+            <span class="spray-stat-v mono" id="cs-stat-tap">–</span>
+            <span class="meta-text" id="cs-stat-kind">Aim for 0 to 80 ms</span>
           </div>
           <div class="spray-stat-box">
             <span class="spray-stat-k">Average of last 10</span>
-            <span class="spray-stat-v mono" id="cs-stat-avg">—</span>
-            <span class="meta-text mono" id="cs-stat-avg-tap" style="font-size:11px;">Tap: —</span>
+            <span class="spray-stat-v mono" id="cs-stat-avg">–</span>
+            <span class="meta-text mono" id="cs-stat-avg-tap">Keys: –</span>
           </div>
           <div class="spray-stat-box">
-            <span class="spray-stat-k">Streak / Best</span>
+            <span class="spray-stat-k">In a row / best</span>
             <span class="spray-stat-v mono" id="cs-stat-streak">${stats.currentStreak} / ${stats.bestStreak}</span>
-            <span class="meta-text" id="cs-stat-total" style="font-size:11px;">${stats.shots.length} shot${stats.shots.length === 1 ? "" : "s"}</span>
+            <span class="meta-text" id="cs-stat-total">${stats.shots.length} shot${stats.shots.length === 1 ? "" : "s"}</span>
           </div>
         </div>
         <div class="spray-stat-box">
           <div class="spray-strafe-spark-head">
-            <span class="spray-stat-k">Last 10 shots (% of max speed)</span>
-            <span class="meta-text mono" style="font-size:10.5px;">green ≤ 34%</span>
+            <span class="spray-stat-k">Speed at your last 10 shots</span>
+            <span class="meta-text mono">Green is accurate</span>
           </div>
           <div id="cs-spark-wrap">${buildStrafeSparklineSvg(stats.shots)}</div>
-        </div>
-        <div class="meta-text" style="font-size:11px;line-height:1.4;">
-          Uses CS2's movement settings: <code>sv_friction ${SV_FRICTION}</code>, <code>sv_stopspeed ${SV_STOPSPEED}</code>, <code>sv_accelerate ${SV_ACCELERATE}</code> (64 tick).
         </div>
       </div>
     </div>`;
@@ -1614,9 +1608,9 @@ function renderCounterStrafe(wrap) {
 
     keyAEl?.classList.toggle("active", tracker.left);
     keyDEl?.classList.toggle("active", tracker.right);
-    if (liveVelEl) liveVelEl.textContent = `${Math.round(speed)} u/s · ${pct.toFixed(0)}%`;
+    if (liveVelEl) liveVelEl.textContent = `${Math.round(speed)} u/s, ${pct.toFixed(0)}%`;
     if (liveBadgeEl) {
-      liveBadgeEl.textContent = acc ? "ACCURATE" : "MOVING";
+      liveBadgeEl.textContent = acc ? "Accurate" : "Too fast";
       liveBadgeEl.classList.toggle("is-ok", acc);
       liveBadgeEl.classList.toggle("is-err", !acc);
     }
@@ -1637,15 +1631,15 @@ function renderCounterStrafe(wrap) {
     const shots = stats.shots;
     const last = shots.length ? shots[shots.length - 1] : null;
     if (statSpeedEl) {
-      statSpeedEl.textContent = last ? `${Math.round(last.speed)} u/s` : "—";
-      statSpeedEl.style.color = last ? (last.accurate ? "var(--ok)" : "var(--err)") : "";
+      statSpeedEl.textContent = last ? `${Math.round(last.speed)} u/s` : "–";
+      statSpeedEl.style.color = last ? (last.accurate ? "var(--good)" : "var(--bad)") : "";
     }
     if (statAccEl) {
       statAccEl.textContent = last
         ? `${last.pct.toFixed(1)}% · ${last.accurate ? "Accurate" : "Inaccurate"}`
         : "No shots yet";
     }
-    if (statTapEl) statTapEl.textContent = last ? last.timingText : "—";
+    if (statTapEl) statTapEl.textContent = last ? last.timingText : "–";
     if (statKindEl) {
       statKindEl.textContent = !last
         ? "Aim for 0 to 80 ms"
@@ -1668,10 +1662,10 @@ function renderCounterStrafe(wrap) {
       const timed = recent.filter((x) => x.deltaMs != null);
       const avgTap = timed.length ? timed.reduce((s, x) => s + x.deltaMs, 0) / timed.length : null;
       if (statAvgEl) statAvgEl.textContent = `${Math.round(avgSpeed)} u/s`;
-      if (statAvgTapEl) statAvgTapEl.textContent = `${avgPct.toFixed(0)}% · Tap: ${avgTap != null ? `${Math.round(avgTap)} ms` : "—"}`;
+      if (statAvgTapEl) statAvgTapEl.textContent = `${avgPct.toFixed(0)}%, keys: ${avgTap != null ? `${Math.round(avgTap)} ms` : "–"}`;
     } else {
-      if (statAvgEl) statAvgEl.textContent = "—";
-      if (statAvgTapEl) statAvgTapEl.textContent = "Tap: —";
+      if (statAvgEl) statAvgEl.textContent = "–";
+      if (statAvgTapEl) statAvgTapEl.textContent = "Keys: –";
     }
     if (statStreakEl) statStreakEl.textContent = `${stats.currentStreak} / ${stats.bestStreak}`;
     if (statTotalEl) statTotalEl.textContent = `${shots.length} shot${shots.length === 1 ? "" : "s"}`;
@@ -1796,7 +1790,7 @@ function renderCounterStrafe(wrap) {
     const btn = e.currentTarget;
     btn.classList.toggle("btn-sib-active", next);
     btn.setAttribute("aria-pressed", next ? "true" : "false");
-    btn.textContent = next ? "Audio: On" : "Audio: Off";
+    btn.textContent = next ? "Sound on" : "Sound off";
     if (next) {
       ensureSprayAudioContext();
       playSprayShotTick(1);

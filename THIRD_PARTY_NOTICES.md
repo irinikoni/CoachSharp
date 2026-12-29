@@ -8,8 +8,7 @@ CoachSharp bundles the following open-source libraries and community/game refere
 - **Microsoft Edge WebView2 Loader (`WebView2Loader.dll`)** — Microsoft WebView2 SDK License.
 
 ## Fonts (Offline Bundled)
-- **Barlow** & **Barlow Condensed** — SIL Open Font License 1.1.
-- **JetBrains Mono** — SIL Open Font License 1.1.
+- **Albert Sans** (`albert-sans.woff2`)
 
 ## CS2 Reference Assets & Recoil Data
 - **CS2 Panorama weapon/equipment SVG icons** — Counter-Strike 2 game asset derivatives for non-commercial companion UI.

@@ -1,20 +1,18 @@
 <div align="center">
   <img src="docs/icon.png" alt="CoachSharp" width="64" height="64" />
   <h1>CoachSharp</h1>
-  <p><strong>Offline CS2 coaching companion, Source 2 mechanics trainer, and VAC-safe GSI overlay for Windows and Linux.</strong></p>
+  <p><strong>Standalone offline CS2 coaching companion, 2D spray trainer, and VAC-safe GSI overlay.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64-1f2937?style=flat-square&labelColor=0b0e14" alt="Platform" />
-    <img src="https://img.shields.io/badge/ui-WebView2%20%2F%20Avalonia-f59e0b?style=flat-square&labelColor=0b0e14" alt="UI: WebView2 on Windows, Avalonia on Linux" />
+    <img src="https://img.shields.io/badge/platform-Windows%20x64-1f2937?style=flat-square&labelColor=0b0e14" alt="Platform" />
     <img src="https://img.shields.io/badge/build-Native%20AOT-f59e0b?style=flat-square&labelColor=0b0e14" alt="Build" />
-    <img src="https://img.shields.io/badge/exe-21%20MB%20(AOT)-10b981?style=flat-square&labelColor=0b0e14" alt="EXE Size" />
+    <img src="https://img.shields.io/badge/exe-21%20MB-10b981?style=flat-square&labelColor=0b0e14" alt="EXE Size" />
     <img src="https://img.shields.io/badge/runtime-none-10b981?style=flat-square&labelColor=0b0e14" alt="Runtime" />
-    <img src="https://img.shields.io/badge/tests-922%20passing-38bdf8?style=flat-square&labelColor=0b0e14" alt="Tests" />
     <img src="https://img.shields.io/badge/overlay-VAC--safe%20GSI-38bdf8?style=flat-square&labelColor=0b0e14" alt="Overlay" />
     <img src="https://img.shields.io/badge/license-MIT-94a3b8?style=flat-square&labelColor=0b0e14" alt="License" />
   </p>
   <p>
     <img src="https://img.shields.io/badge/game-CS2-f59e0b?style=flat-square&labelColor=0b0e14&logo=counterstrike&logoColor=white" alt="game: CS2" />
-    <img src="https://img.shields.io/badge/ranks-Premier%20and%20Faceit-f59e0b?style=flat-square&labelColor=0b0e14&logo=faceit&logoColor=white" alt="ranks: Premier and Faceit" />
+    <img src="https://img.shields.io/badge/match%20review-every%20bullet-f59e0b?style=flat-square&labelColor=0b0e14" alt="match review: every bullet" />
     <img src="https://img.shields.io/badge/data-SQLite-38bdf8?style=flat-square&labelColor=0b0e14&logo=sqlite&logoColor=white" alt="data: SQLite" />
     <img src="https://img.shields.io/badge/spray%20patterns-12-38bdf8?style=flat-square&labelColor=0b0e14" alt="spray patterns: 12" />
     <img src="https://img.shields.io/badge/game%20memory-never%20read-10b981?style=flat-square&labelColor=0b0e14" alt="game memory: never read" />
@@ -23,7 +21,7 @@
 </div>
 
 <p align="center">
-  Part of the <a href="https://github.com/irinikoni/csharp-suite"><strong>CS# Suite</strong></a> alongside <a href="https://github.com/irinikoni/ClipSharp"><strong>ClipSharp</strong></a>. Download the exe and run it. Compiled with .NET 10 Native AOT, with WebView2 UI, offline fonts, 53 CS2 Panorama icons, and 1024&times;1024 multi-level radars packed inside.
+  Part of the <a href="https://github.com/irinikoni/csharp-suite"><strong>CS# Suite</strong></a> alongside <a href="https://github.com/irinikoni/ClipSharp"><strong>ClipSharp</strong></a>. No Python, Node, or .NET runtime required. One standalone Win64 executable with embedded WebView2, offline fonts, 53 CS2 Panorama icons, and 1024&times;1024 depot radars.
 </p>
 
 <p align="center">
@@ -42,9 +40,6 @@
   <p><strong>Peek Duel</strong></p>
   <img src="docs/screenshots/app-duel.png" alt="Peek Duel practice with rank timings" width="100%" />
   <br /><br />
-  <p><strong>Sprays and weapons</strong></p>
-  <img src="docs/screenshots/app-mechanics.png" alt="Spray analysis with pull-down path and hit areas" width="100%" />
-  <br /><br />
   <p><strong>Tactics</strong></p>
   <img src="docs/screenshots/app-tactics.png" alt="Tactics overview with discipline, trades, clutches and halves" width="100%" />
   <br /><br />
@@ -52,78 +47,94 @@
   <img src="docs/screenshots/app-maps.png" alt="Radar with kills, deaths, flashes and smokes" width="100%" />
 </details>
 
----
-
-## Getting started
-1. Download `CoachSharp.exe` and `SHA256SUMS.txt` from the **Releases** page, or build from source below. Unsigned builds trigger Windows SmartScreen once (click **More info -> Run anyway**, or verify the SHA-256 hash first).
-2. Open `CoachSharp.exe`. It reads your CS2 userdata config (`sensitivity`, `m_yaw`, `m_pitch`, crosshair), active monitor resolution and DPI scaling, and any existing ClipSharp demo archive automatically.
-3. Click **Scan demos** to parse demos from ClipSharp's archive or CS2's `replays/` folder into local SQLite. You do not need scanned matches to use the **Mechanics** drills.
-4. Hide the window to the system tray with the 4th titlebar button (`K32EmptyWorkingSet` low-RAM idle) and toggle the in-game overlay anytime with `Ctrl+Alt+O`.
 
 ---
 
-## What is inside
-**Home** puts your six core pillars (`Aim`, `Movement`, `Spray`, `Utility`, `Opening`, `Teamplay`), form and trend sparklines, a **Last session** strip (games within 2 hours), your latest 5 matches (expandable to full history), and drills picked from your matches on one screen. Clicking any match opens a **match summary** with one of 17 result-aware role badges (`The Carry`, `Tragic Carry`, `The Closer`, `Entry Fragger`, `Sharpshooter`, `Headhunter`, `Utility Master`, `The Anchor`, `The Trader`, `Support`, `Eco Demon`, `Glass Cannon`, `Strong second half`, `Late Fade`, `Full Belt`, `Passenger`, `Off Game`, or `Flex`), dry CS taglines, rolling-average deltas, selectable Premier/Faceit **Tier Benchmark Arrows**, a **first half vs second** split, and the grenades you left unused. **Where your shots landed** shows which body parts you hit, how the other bullets missed and where you got hit, per fight and bullet by bullet. Matches scanned earlier need a new **Scan demos** to fill it in.
-
-**Mechanics** packs three offline drills built on Source 2 numbers. The 2D Spray Practice Trainer uses raw Pointer Lock (`unadjustedMovement: true`) synced to your exact CS2 sensitivity and crosshair, visual recoil, a Ghost Guide, 12 weapon patterns (3 measured on CS2 `1.41.9.0`, 9 community-sourced with a clear label), distance-scaled targets, and a 3-layer **procedural Web Audio gunshot synth** (`WaveShaperNode` soft clipping tuned across 14 weapons with zero ripped Valve files). **Counter-Strafe** simulates Source 2 ground friction (`SV_FRICTION=5.2`, `SV_STOPSPEED=80`, `SV_ACCELERATE=5.5`, `<= 34%` accuracy zone) and tracks release-to-tap ms plus streaks. **Peek Duel** pits you against moving targets (`wide`, `jiggle`, `crouch`, `ferrari` peeks) from cover-occluded spawns, using 100 HP + armor/helmet damage and comparing your reaction and TTK against 8 Premier Elo (`5,000`-`28,000+`) and Faceit (`Lvl 1-2` to `Lvl 10 2600+`) tiers.
-
-**Maps** pairs a faded CS2 map art rail with zoomable `1024x1024` depot radars (`1x-5x`), including `de_nuke_lower.webp` and `de_vertigo_lower.webp` with an `All | Upper | Lower` Z-layer switch. Toggle `Kill`, `Death`, `Flash`, `Smoke`, and interactive **SVG Smoke Lineups** arcs (`Mirage`, `Dust2`, `Inferno`, `Anubis`, `Nuke`) straight from the legend, click any dot to inspect the killer sightline and tactical note, or hit **Watch death (6s)** to queue a 5-second no-blur review clip in ClipSharp. **Tactics -> Utility** also adds a per-map list of **unused grenades**, showing where you die holding the most.
-
-**Live** runs the VAC-safe external GSI overlay: two see-through, click-through panels beside the scoreboard that line up with the player avatars (one compact panel on 4:3). The buy phase shows your buy call, money if you win or lose, a tip from your demos and your most common miss. After you die and at round over it shows what went wrong, what to do next time and next round's money. It reads your monitor, aspect ratio (`4:3`, `16:10`, `16:9`, `21:9`), DPI and HUD settings so it stays clear of the radar, scoreboard, killfeed and buy menu. On Linux, the Avalonia build keeps the in-app round feed on `127.0.0.1:30078`; the overlay is Windows-only.
+## Quick Start
+1. Download **`CoachSharp.exe`** and **`SHA256SUMS.txt`** from the **Releases** page (or build from source below).
+   - Unsigned builds trigger Windows SmartScreen once: click **More info -> Run anyway**, or verify the SHA-256 checksum below.
+2. Open **`CoachSharp.exe`**. It detects your CS2 userdata config (`sensitivity`, `m_yaw`, `m_pitch`, crosshair) and existing ClipSharp demo archive automatically.
+3. The first start shows what was found. Press **Add my matches** to read the replays on this PC.
+4. **Home** shows your numbers, six skills and what to work on next. **Matches** lists every match, **Mechanics** is for spray and duel practice, **Tactics** for habits, **Maps** for where you win and die, and **Live** for the match you're in.
+5. Click a match to see where your shots landed, find rounds with 3 or more kills, and send the demo to **ClipSharp** to render.
 
 ---
 
-## Tabs at a glance
+## Key Features
+- **Home:** six skills (`Aim`, `Movement`, `Spray`, `Utility`, `Opening`, `Teamplay`), trends, your last 5 matches and drills picked from what you actually do.
+- **2D spray trainer:** raw mouse input using your CS2 `sensitivity`, `m_yaw`, `m_pitch` and crosshair, with recoil on screen, a guide crosshair, head and body hitboxes and targets at different distances.
+- **12 spray patterns:** AK-47, M4A4 and M4A1-S are measured from CS2 `1.41.9.0`. The other nine are community-made, and the app says so.
+- **Maps:** zoomable radars (`1x` to `5x`) with kills, deaths, flashes and smokes. Click a dot to see the sightline, or check your strong and weak spots.
+- **In-game overlay:** two see-through panels beside the scoreboard in the buy phase, after you die and when the round ends (one panel on 4:3). Clicks pass through it. It only uses CS2 Game State Integration (`127.0.0.1:30078`), and warns you about loss streaks, unused grenades and reload deaths.
+- **Works with ClipSharp:** both share `%LOCALAPPDATA%\ClipSharp\matches.db` (or the older `%LOCALAPPDATA%\CS2Clipper\matches.db`). CoachSharp stops watching for demos while ClipSharp is running.
 
-| Tab | What it covers | Needs CS2 running? |
+---
+
+## Tabs & Coaching Modules
+What each tab is for.
+
+| Tab | What it covers | Extra CS2 run? |
 | --- | --- | --- |
-| **Home** | KPI & 6-pillar strip, Form and trends, 5 recent matches (expandable), drills, match summary | No |
-| **Mechanics** | Match Analysis, 2D Spray Trainer, Counter-Strafe, Peek Duel, Weapon Breakdown, Hit Regions & Benchmarks | No |
-| **Tactics** | 2&times;2 overview: Discipline, Trades and clutches, Sides and economy, Utility | No |
-| **Maps** | `1024x1024` interactive radars (`Nuke`/`Vertigo` Upper/Lower), sightline inspector, `Watch Death` clip handoff, Map Analysis | No |
-| **Live** | Round by round, in-game overlay (buy phase, after death, round over), `Ctrl+Alt+O` shortcut, demo auto-import | Optional (GSI) |
+| **Home** | Your numbers, six skills, trends, last 5 matches and what to work on next | No |
+| **Matches** | Every match in one sortable list | No |
+| **Mechanics** | Your sprays, spray, stopping and duel practice, weapons, hit areas and rank comparison | No |
+| **Tactics** | Discipline, trades and clutches, sides and economy, utility | No |
+| **Maps** | Radars with each kill and death, strong and weak spots, grenades | No |
+| **Match report** | Where your shots landed, how the others missed, and where you got hit, per fight and bullet by bullet | Demos |
+| **Live** | The match you're in, round by round, and the in-game overlay | Optional (GSI) |
+| **Settings** | New matches, replay copies, overlay, CS2 folder, startup | No |
 
 ---
 
-## Running alone or with ClipSharp
-CoachSharp works standalone, and shares nicely when ClipSharp is installed. It reads `%LOCALAPPDATA%\ClipSharp\matches.db` (or legacy `%LOCALAPPDATA%\CS2Clipper\matches.db`) in `WAL` mode with `PRAGMA busy_timeout=5000`, keeps its own settings, `suite_coach.json`, and demo backups under `%LOCALAPPDATA%\CoachSharp\` (falling back to `%LOCALAPPDATA%\CS2Coach\` if present), and pauses its background demo watcher automatically whenever ClipSharp is running so the two never fight over files.
+## Data & Coexistence
+CoachSharp is designed to run cleanly alone or alongside ClipSharp:
+
+1. **Shared match database:** Reads `%LOCALAPPDATA%\ClipSharp\matches.db` (falling back to legacy `%LOCALAPPDATA%\CS2Clipper\matches.db`) when ClipSharp is installed.
+2. **Standalone data folder:** Settings and auto-backed-up demos live in `%LOCALAPPDATA%\CoachSharp\` (falling back to legacy `%LOCALAPPDATA%\CS2Coach\` if present).
+3. **Single-watcher guard:** Background demo import automatically stands down whenever ClipSharp's process/mutex is detected, preventing duplicate parsing or file locks.
 
 ---
 
-## Safety, privacy, and VAC
-Nothing leaves your PC. There are no analytics, no telemetry, and no cloud uploads.
-
-The in-game overlay is a standalone click-through Win32 `WS_POPUP` window (`WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED`) painted with GDI. It never injects DLLs, hooks DirectX or Vulkan, opens `cs2.exe` memory, or sends input events. All live match state comes from Valve's official local Game State Integration HTTP feed on `127.0.0.1:30078` with constant-time token checks, and `cs2_user_convars_0_slot0.vcfg` is opened read-only solely to mirror your sensitivity and crosshair in the offline trainer. Run CS2 in Fullscreen Windowed (default) or Windowed mode so Windows DWM can draw the overlay above it. Note that third-party kernel anti-cheats like FACEIT AC may hide unwhitelisted topmost windows even when benign.
+## Safety & Privacy
+- **100% local and offline by default:** No analytics, no telemetry, no cloud uploads. All demo parsing, SQLite storage, and coaching math run locally on your PC.
+- **VAC-safe by design:** Live overlay reads only Valve's official local Game State Integration HTTP feed (`127.0.0.1:30078`). Zero process injection, zero memory reading, zero game-file patching.
+- **Local config read-only:** Reads `cs2_user_convars_0_slot0.vcfg` solely to mirror your sensitivity and crosshair inside the 2D trainer. Never modifies your CS2 settings.
+- **Zero localhost web UI:** Serves UI assets through WebView2 virtual host (`app.coachsharp.local`) with strict IPC origin verification.
 
 ---
 
-## Building from source
-Requires Windows 10/11 (x64), .NET 10 SDK, Node.js (for JS tests), and Visual Studio Build Tools (C++ Desktop workload) for Native AOT:
+## Building from Source
+Requires **Windows 10/11 (x64)**, **.NET 10 SDK**, and **Visual Studio Build Tools (C++ Desktop workload)** for Native AOT:
 
 ```powershell
-# Run all 911 C# unit tests
-dotnet test CoachSharp.slnx --nologo -v minimal
-
-# Run JS physics/rank tests and 10-viewport responsive audit
-node --test tests/CoachSharp.Js.Tests/source2-sim.test.mjs
-node tests/CoachSharp.Js.Tests/viewport-check.mjs
-
 # Run Debug build
 dotnet run --project src/CoachSharp.App
 
 # Publish standalone Native AOT binary (dist/CoachSharp/CoachSharp.exe)
 dotnet publish src/CoachSharp.App/CoachSharp.App.csproj -c Release -r win-x64 -p:PublishAot=true --nologo -o dist/CoachSharp
 
-# Verify the compiled binary and checksum
+# Verify the compiled binary
 .\dist\CoachSharp\CoachSharp.exe --selftest
+
+# Verify checksum
 Get-FileHash .\dist\CoachSharp\CoachSharp.exe -Algorithm SHA256
 ```
 
-## Companion app
-When CoachSharp flags a `3K`/`4K`/`ACE` match or a death you want to watch back, hand it straight to [**ClipSharp**](https://github.com/irinikoni/ClipSharp) to render motion-blurred POV clips, 5-second no-blur death clips, and Discord-ready exports from the same demo archive.
+## Companion App
+When CoachSharp flags a match with `3K`/`4K`/`ACE` highlights, hand it straight to [**ClipSharp**](https://github.com/irinikoni/ClipSharp) to render motion-blurred POV clips and Discord-ready exports from the exact same demo archive.
 
 ---
 
-## License and notices
+## License & Notices
 - Licensed under the [MIT License](LICENSE).
-- See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for NuGet, font, recoil-table, radar (`de_nuke_lower`, `de_vertigo_lower`), and Valve CS2 Panorama icon attributions.
+- See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for NuGet, font, recoil-table, radar, and Valve CS2 Panorama icon attributions.
+
+## Linux (WebKitGTK, trial)
+
+`src/CoachSharp.Linux` shows the same pages as the Windows app in the system's WebKitGTK 4.1, with no in-game overlay, tray or hotkey. It has not been run on Linux yet.
+
+```bash
+sudo apt install libwebkit2gtk-4.1-0
+dotnet publish src/CoachSharp.Linux -c Release -r linux-x64   # on Linux (Native AOT)
+./CoachSharp --smoke      # loads the page, then exits
+```

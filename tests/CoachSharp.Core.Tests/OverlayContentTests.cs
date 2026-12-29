@@ -124,7 +124,7 @@ public sealed class OverlayContentTests
             Feed(coach, "freezetime", round, "CT", 4000);
             var c = OverlayContentBuilder.ForBuy(coach.CurrentBuyAdvice!, [], " Pull down more. ");
             Assert.Equal("Pull down more.", c.AimTip);
-            Assert.Equal(round == 4, c.AimTipFirst);
+            Assert.Equal(round == 3, c.AimTipFirst); // round 3 counted from 0 is the 4th round
         }
         Assert.Null(OverlayContentBuilder.ForBuy(coach.CurrentBuyAdvice!, []).AimTip);
     }

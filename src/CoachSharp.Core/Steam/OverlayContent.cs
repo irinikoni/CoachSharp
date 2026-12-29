@@ -5,7 +5,7 @@ namespace CoachSharp.Core.Steam;
 public enum OverlayTone { Neutral, Ok, Warn, Err }
 
 /// <summary>One finished round of the current match, as the overlay needs it.</summary>
-public sealed record OverlayRoundMark(bool? Won, int Damage, bool Died, IReadOnlyList<string> Issues);
+public sealed record OverlayRoundMark(bool? Won, int? Damage, bool Died, IReadOnlyList<string> Issues);
 
 /// <summary>Small buy-menu style tile inside the coach card.</summary>
 public sealed record OverlayTile(string Label, string Value, OverlayTone Tone);
@@ -97,7 +97,7 @@ public static class OverlayContentBuilder
             ToTone(d.Severity),
             "YOU DIED",
             $"R{d.Round} · {d.Team}",
-            $"{d.Kills}K · {d.Damage} dmg",
+            CompactMeta(d.Kills, d.Damage),
             d.Headline,
             [],
             WithoutHeadline(d.Issues, d.Headline),
@@ -125,7 +125,7 @@ public static class OverlayContentBuilder
             ToTone(f.Severity),
             f.Won switch { true => "ROUND WON", false => "ROUND LOST", _ => "ROUND OVER" },
             $"R{f.Round} · {f.Team}",
-            $"{f.Kills}K · {f.Damage} dmg",
+            CompactMeta(f.Kills, f.Damage),
             f.Headline,
             [],
             WithoutHeadline(f.Issues, f.Headline),
@@ -136,8 +136,10 @@ public static class OverlayContentBuilder
             cells);
     }
 
-    private static OverlayCell RoundCell(int kills, int damage) =>
-        new("THIS ROUND", $"{kills}K", $"{damage} damage");
+    private static string CompactMeta(int kills, int? damage) => damage is int d ? $"{kills}K · {d} dmg" : $"{kills}K";
+
+    private static OverlayCell RoundCell(int kills, int? damage) =>
+        new("THIS ROUND", $"{kills}K", damage is int d ? $"{d} damage" : "");
 
     private static void AddOutcomeCells(List<OverlayCell> cells, string team, int? lost, int? won, bool halfEnds)
     {
@@ -154,8 +156,8 @@ public static class OverlayContentBuilder
     {
         if (rounds.Count == 0) return;
         var last = rounds.Skip(Math.Max(0, rounds.Count - FormRounds)).ToList();
-        int avg = (int)Math.Round(last.Average(r => (double)r.Damage));
-        cells.Add(new($"LAST {last.Count}", "", $"{avg} avg dmg", OverlayTone.Neutral, last.Select(r => r.Won).ToList()));
+        var avg = last.Average(r => (double?)r.Damage); // skips rounds without damage; null when none has it
+        cells.Add(new($"LAST {last.Count}", "", avg is double a ? $"{Math.Round(a)} avg dmg" : "", OverlayTone.Neutral, last.Select(r => r.Won).ToList()));
     }
 
     private static OverlayTone CashTone(string team, int cash) =>

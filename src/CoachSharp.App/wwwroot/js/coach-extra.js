@@ -1,323 +1,173 @@
-/* ==================== COACH EXTENDED SUB-TABS ==================== */
-/* Sides & Econ | Trades & Clutch | Utility | Benchmarks | Heatmaps */
+/* Tactics pages, rank comparison and the map radar. */
 
 const COACH_BENCHMARKS = [
-  { key: "adr", label: "ADR", unit: "", higherBetter: true, tiers: [62, 74, 84, 96], get: (r) => r.adr },
-  { key: "kast", label: "KAST %", unit: "%", higherBetter: true, tiers: [62, 68, 73, 78], get: (r) => r.kast_pct },
-  { key: "hs", label: "Rifle and pistol HS %", unit: "%", higherBetter: true, tiers: [36, 44, 51, 58], get: (r) => r.rifle_hs_pct ?? r.hs_pct },
-  { key: "strafe", label: "Counter-Strafe %", unit: "%", higherBetter: true, tiers: [62, 72, 80, 88], get: (r) => r.counter_strafe_pct },
-  { key: "spray", label: "Spray accuracy %", unit: "%", higherBetter: true, tiers: [16, 22, 28, 34], get: (r) => r.spray_acc_pct },
-  { key: "ttd", label: "Time-to-Damage", unit: "ms", higherBetter: false, tiers: [620, 530, 460, 390], get: (r) => r.avg_ttd_ms },
+  { key: "adr", label: "Damage per round", unit: "", higherBetter: true, tiers: [62, 74, 84, 96], get: (r) => r.adr },
+  { key: "kast", label: "KAST", unit: "%", higherBetter: true, tiers: [62, 68, 73, 78], get: (r) => r.kast_pct },
+  { key: "hs", label: "Headshots, rifles and pistols", unit: "%", higherBetter: true, tiers: [36, 44, 51, 58], get: (r) => r.rifle_hs_pct ?? r.hs_pct },
+  { key: "strafe", label: "Stopped when shooting", unit: "%", higherBetter: true, tiers: [62, 72, 80, 88], get: (r) => r.counter_strafe_pct },
+  { key: "spray", label: "Spray accuracy", unit: "%", higherBetter: true, tiers: [16, 22, 28, 34], get: (r) => r.spray_acc_pct },
+  { key: "ttd", label: "Time to damage", unit: "ms", higherBetter: false, tiers: [620, 530, 460, 390], get: (r) => r.avg_ttd_ms },
   { key: "preaim", label: "Pre-aim error", unit: "°", higherBetter: false, tiers: [12.5, 9.5, 7.0, 5.0], get: (r) => r.avg_crosshair_err_deg },
-  { key: "util", label: "Utility damage / 24 rounds", unit: "", higherBetter: true, tiers: [30, 52, 76, 105], get: (r) => r.rounds_played > 0 ? ((r.utility ? (r.utility.he_damage + r.utility.fire_damage) : (r.util_dmg_per_match * r.match_count)) * 24) / r.rounds_played : r.util_dmg_per_match },
+  { key: "util", label: "Grenade damage per 24 rounds", unit: "", higherBetter: true, tiers: [30, 52, 76, 105], get: (r) => r.rounds_played > 0 ? ((r.utility ? (r.utility.he_damage + r.utility.fire_damage) : (r.util_dmg_per_match * r.match_count)) * 24) / r.rounds_played : r.util_dmg_per_match },
 ];
 const BENCH_LABELS = ["Silver / Nova", "MG / DMG", "LE / FACEIT 6", "FACEIT 10+"];
 
 function renderCoachExtraTab(tab, r, wrap) {
-  if (!wrap || !r) return;
-  if (tab === "sides") return renderCoachSidesAndEcon(r, wrap);
-  if (tab === "trades") return renderCoachTradesAndClutch(r, wrap);
-  if (tab === "discipline") return renderCoachDiscipline(r, wrap);
-  if (tab === "utility") return renderCoachUtility(r, wrap);
-  if (tab === "benchmarks") return renderCoachBenchmarks(r, wrap);
-  if (tab === "heatmaps") return renderCoachHeatmaps(r, wrap);
+  ({ sides: renderCoachSidesAndEcon, trades: renderCoachTradesAndClutch, discipline: renderCoachDiscipline, utility: renderCoachUtility }[tab])(r, wrap);
 }
 
+function adviceHtml(text) {
+  return `<div class="notice advice"><span><strong>Try this:</strong> ${esc(text)}</span></div>`;
+}
+function linesHtml(rows) {
+  return rows.map(([label, value, note, cls]) => statLine(label, value, note, cls)).join("");
+}
+const NO_ROWS = (cols, text) => `<tr><td colspan="${cols}" class="meta-text">${text}</td></tr>`;
+
 function renderCoachSidesAndEcon(r, wrap) {
-  const ct = r.side_ct;
-  const t = r.side_t;
-  const econ = r.econ || [];
-  const ecoDelta = r.eco_adjusted_rating != null ? (r.eco_adjusted_rating - r.local_score) : null;
-
-  const sideRow = (s) => {
-    if (!s) return `<tr><td colspan="8" class="meta-text">Scan your demos again to see CT and T sides.</td></tr>`;
-    const cls = s.side === "CT" ? "side-ct" : "side-t";
-    return `<tr>
-      <td><span class="side-tag ${cls}">${esc(s.side)}</span></td>
-      <td class="mono num">${s.rounds}</td>
-      <td class="mono num cell-bar" ${inlineBarStyle(s.win_pct, 100, s.side === "CT" ? "rgba(56,189,248,0.16)" : "rgba(245,158,11,0.16)")}>${s.win_pct.toFixed(0)}%</td>
-      <td class="mono num">${s.kills}/${s.deaths}</td>
-      <td class="mono num">${s.kd.toFixed(2)}</td>
-      <td class="mono num">${s.adr.toFixed(1)}</td>
-      <td class="mono num">${s.kast_pct.toFixed(0)}%</td>
-      <td class="mono num">${s.opening_wr.toFixed(0)}%</td>
+  const ct = r.side_ct, t = r.side_t, econ = r.econ || [];
+  const sideRow = (s) => `<tr>
+      <td><span class="side-${s.side.toLowerCase()}">${esc(s.side)}</span></td><td class="num">${s.rounds}</td>
+      ${barCell(num(s.win_pct, 0, "%"), s.win_pct, 100)}
+      <td class="num">${num(s.kd, 2)}</td><td class="num">${num(s.adr)}</td><td class="num">${num(s.kast_pct, 0, "%")}</td><td class="num">${num(s.opening_wr, 0, "%")}</td>
     </tr>`;
-  };
-
-  const maxEconK = Math.max(1, ...econ.map((e) => e.kills || 0));
-  const econRows = econ.map((e) => `<tr>
-    <td><strong>${esc(e.band)}</strong></td>
-    <td class="mono num cell-bar" ${inlineBarStyle(e.kills, maxEconK, "rgba(245,158,11,0.15)")}>${e.kills}</td>
-    <td class="mono num">${e.deaths}</td>
-    <td class="mono num">${e.kd.toFixed(2)}</td>
-    <td class="mono num">${e.damage}</td>
-  </tr>`).join("");
-
-  const hasData = Boolean(ct || t || econ.some((e) => e.kills || e.deaths || e.damage));
-  const antiEcoRow = econ.find((e) => String(e.band || "").startsWith("Anti-Eco"));
-  const pistolRow = econ.find((e) => String(e.band || "").startsWith("Pistol"));
-  const gunRow = econ.find((e) => String(e.band || "").startsWith("Even buys"));
-  let sideTip = "";
-  if (antiEcoRow && antiEcoRow.deaths >= 4 && antiEcoRow.kd < 1.6) {
-    sideTip = `Your K/D against eco buys is only ${antiEcoRow.kd.toFixed(2)} (${antiEcoRow.deaths} deaths with a rifle). Hold long angles and don't swing into pistols up close.`;
-  } else if (pistolRow && (pistolRow.kills + pistolRow.deaths) >= 6 && pistolRow.kd < 0.8) {
-    sideTip = `Your pistol-round K/D is ${pistolRow.kd.toFixed(2)} (${pistolRow.kills}K/${pistolRow.deaths}D). Tap slower in rounds 1 and 13 so each shot is accurate.`;
+  const band = (start) => econ.find((e) => String(e.band || "").startsWith(start));
+  const antiEco = band("Anti-Eco"), pistol = band("Pistol"), even = band("Even buys");
+  let tip = "";
+  if (antiEco && antiEco.deaths >= 4 && antiEco.kd < 1.6) {
+    tip = `Your K/D against eco buys is only ${antiEco.kd.toFixed(2)}, with ${antiEco.deaths} deaths while holding a rifle. Hold long angles and don't swing into pistols up close.`;
+  } else if (pistol && pistol.kills + pistol.deaths >= 6 && pistol.kd < 0.8) {
+    tip = `Your pistol-round K/D is ${pistol.kd.toFixed(2)}. Tap slower in rounds 1 and 13 so each shot is accurate.`;
   } else if (ct && t && ct.rounds >= 10 && t.rounds >= 10) {
     const gap = ct.adr - t.adr;
-    if (gap <= -12) sideTip = `Your CT side is ${Math.abs(gap).toFixed(1)} ADR behind your T side. Hold angles you can fall back from and throw utility early to delay them.`;
-    else if (gap >= 12) sideTip = `Your T side is ${gap.toFixed(1)} ADR behind your CT side. Peek off a teammate's flash instead of swinging dry.`;
-    else sideTip = `Your CT and T sides are close (${Math.abs(gap).toFixed(1)} ADR apart)${gunRow && gunRow.deaths > 0 ? ` · K/D with equal buys: ${gunRow.kd.toFixed(2)}` : ""}.`;
+    if (gap <= -12) tip = `You do ${Math.abs(gap).toFixed(0)} less damage per round on CT side. Hold angles you can fall back from and throw grenades early to delay them.`;
+    else if (gap >= 12) tip = `You do ${gap.toFixed(0)} less damage per round on T side. Peek off a teammate's flash instead of swinging dry.`;
+    else tip = `Your CT and T sides are close, ${Math.abs(gap).toFixed(0)} damage per round apart.${even && even.deaths > 0 ? ` With equal buys your K/D is ${even.kd.toFixed(2)}.` : ""}`;
   }
-  wrap.innerHTML = `
-    <div class="coach-extra-grid">
-      <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">CT vs T</span></div>
-        <table class="hl-table">
-          <thead><tr><th>Side</th><th class="num">Rds</th><th class="num">Win%</th><th class="num">K/D</th><th class="num">Ratio</th><th class="num">ADR</th><th class="num">KAST</th><th class="num">Open%</th></tr></thead>
-          <tbody>${sideRow(ct)}${sideRow(t)}</tbody>
-        </table>
-      </div>
-      <div class="ce-pane">
-        <div class="ce-head">
-          <span class="section-title">Fights by buy</span>
-          ${r.eco_adjusted_rating != null ? `<span class="meta-text mono">Eco-adj: <strong class="ce-hi">${r.eco_adjusted_rating.toFixed(2)}</strong> (${ecoDelta >= 0 ? "+" : ""}${ecoDelta.toFixed(2)})</span>` : ""}
-        </div>
-        <table class="hl-table">
-          <thead><tr><th>Fight type</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Damage</th></tr></thead>
-          <tbody>${econRows || `<tr><td colspan="5" class="meta-text">No economy data yet.</td></tr>`}</tbody>
-        </table>
-        ${!hasData ? `<div class="meta-text mt8">Scan again in <strong>Demos</strong> to add side and economy stats to older matches.</div>` : ""}
-      </div>
-    </div>
-    ${sideTip ? `<div class="ce-action-note"><strong>Try this:</strong> ${esc(sideTip)}</div>` : ""}`;
+  wrap.innerHTML =
+    reportSection("CT and T side", `<table class="hl-table">
+      <thead><tr><th>Side</th><th class="num">Rounds</th><th class="num">Won</th><th class="num">K/D</th><th class="num">Damage/round</th><th class="num">KAST</th><th class="num">Opening duels won</th></tr></thead>
+      <tbody>${[ct, t].filter(Boolean).map(sideRow).join("") || NO_ROWS(7, "Read your demos again in Settings to see your sides.")}</tbody></table>`) +
+    reportSection("Fights by buy", `<table class="hl-table">
+      <thead><tr><th>Buy</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Damage</th></tr></thead>
+      <tbody>${econ.map((e) => `<tr><td>${esc(e.band)}</td><td class="num">${e.kills}</td><td class="num">${e.deaths}</td><td class="num"><strong>${num(e.kd, 2)}</strong></td><td class="num">${e.damage}</td></tr>`).join("") || NO_ROWS(5, "No buy data yet.")}</tbody></table>`,
+      r.eco_adjusted_rating != null ? `<span class="meta-text">Score without the easy eco kills: ${num(r.eco_adjusted_rating, 2)} (normally ${num(r.local_score, 2)})</span>` : "") +
+    (tip ? adviceHtml(tip) : "");
 }
 
 function renderCoachTradesAndClutch(r, wrap) {
-  const td = r.trade_detail || {};
-  const pos = r.positioning || {};
-  const tiers = r.clutch_tiers || [];
-
-  const tradeStats = [
-    ["Trade kills", td.trade_kills ?? 0, td.avg_trade_ms != null ? `${Math.round(td.avg_trade_ms)}ms to trade on average` : "—"],
-    ["Your deaths traded", `${td.deaths_traded ?? 0} / ${td.total_deaths ?? 0}`, `${(td.death_traded_pct ?? 0).toFixed(0)}% traded (not counting clutches)`],
-    ["Nearest teammate when you die", pos.avg_mate_dist_m != null ? `${pos.avg_mate_dist_m.toFixed(1)}m` : "—", "Aim for 8 to 12 m"],
-    ["Died to 2 or more enemies", `${pos.crossfire_deaths ?? 0}`, `${(pos.crossfire_pct ?? 0).toFixed(0)}% of deaths`],
-  ];
-
-  const clutchRows = tiers.map((c) => `<tr>
-    <td><strong>${esc(c.tier)}</strong></td>
-    <td class="mono num">${c.attempts}</td>
-    <td class="mono num">${c.wins}</td>
-    <td class="mono num">${c.saves ?? 0}</td>
-    <td class="mono num cell-bar" ${inlineBarStyle(c.win_pct, 100, "rgba(16,185,129,0.16)")}>${c.win_pct.toFixed(0)}%</td>
-  </tr>`).join("");
-  const mateDist = pos.avg_mate_dist_m;
-  const tradeTip = mateDist != null && mateDist > 13
-    ? `Your nearest teammate is ${mateDist.toFixed(1)} m away when you die. Stay 8 to 12 m apart so they can trade you.`
-    : (pos.crossfire_pct ?? 0) >= 28
-      ? `${(pos.crossfire_pct ?? 0).toFixed(0)}% of your deaths are to two or more enemies. Clear one angle at a time, or smoke one off before you swing.`
-      : (td.death_traded_pct ?? 0) < 24 && (td.total_deaths ?? 0) >= 10
-        ? `Only ${(td.death_traded_pct ?? 0).toFixed(0)}% of your deaths get traded. Call it a second before you swing.`
+  const td = r.trade_detail || {}, pos = r.positioning || {}, tiers = r.clutch_tiers || [];
+  const dist = pos.avg_mate_dist_m, crossfire = pos.crossfire_pct ?? 0, traded = td.death_traded_pct ?? 0;
+  const tip = dist != null && dist > 13
+    ? `Your nearest teammate is ${dist.toFixed(0)} m away when you die. Stay 8 to 12 m apart so they can trade you.`
+    : crossfire >= 28
+      ? `${crossfire.toFixed(0)}% of your deaths are to two or more enemies. Clear one angle at a time, or smoke one off before you swing.`
+      : traded < 24 && (td.total_deaths ?? 0) >= 10
+        ? `Only ${traded.toFixed(0)}% of your deaths get traded. Call it a second before you swing.`
         : "Your spacing is good. Keep swinging together.";
-
-  wrap.innerHTML = `
-    <div class="coach-extra-grid">
-      <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">Trades and positioning</span></div>
-        <div class="ce-kv-grid">
-          ${tradeStats.map(([lbl, val, sub]) => `<div class="ce-kv"><span class="ce-k">${esc(lbl)}</span><span class="ce-v mono">${esc(val)}</span><span class="meta-text">${esc(sub)}</span></div>`).join("")}
-        </div>
-      </div>
-      <div class="ce-pane">
-        <div class="ce-head"><span class="section-title">Clutches</span><span class="meta-text mono">Overall ${r.clutch_wr.toFixed(0)}% won</span></div>
-        <table class="hl-table">
-          <thead><tr><th>Situation</th><th class="num">Attempts</th><th class="num">Wins</th><th class="num">Saved</th><th class="num">Win%</th></tr></thead>
-          <tbody>${clutchRows || `<tr><td colspan="5" class="meta-text">No clutches yet.</td></tr>`}</tbody>
-        </table>
-      </div>
-    </div>
-    <div class="ce-action-note"><strong>Try this:</strong> ${esc(tradeTip)}</div>`;
+  wrap.innerHTML =
+    reportSection("Trades and positioning", linesHtml([
+      ["Trade kills", td.trade_kills ?? 0, td.avg_trade_ms != null ? `${(td.avg_trade_ms / 1000).toFixed(1)} s after your teammate died, on average` : ""],
+      ["Your deaths that got traded", `${traded.toFixed(0)}%`, `${td.deaths_traded ?? 0} of ${td.total_deaths ?? 0}, clutches not counted`],
+      ["Distance to a teammate when you die", num(dist, 0, " m"), "8 to 12 m is good"],
+      ["Died to 2 or more enemies at once", pos.crossfire_deaths ?? 0, `${crossfire.toFixed(0)}% of your deaths`],
+    ])) +
+    reportSection("Clutches", `<table class="hl-table">
+      <thead><tr><th>Situation</th><th class="num">Tries</th><th class="num">Won</th><th class="num">Saved</th><th class="num">Win rate</th></tr></thead>
+      <tbody>${tiers.map((c) => `<tr><td>${esc(c.tier)}</td><td class="num">${c.attempts}</td><td class="num">${c.wins}</td><td class="num">${c.saves ?? 0}</td>${barCell(num(c.win_pct, 0, "%"), c.win_pct, 100)}</tr>`).join("") || NO_ROWS(5, "No clutches yet.")}</tbody></table>`,
+      `<span class="meta-text">${num(r.clutch_wr, 0, "%")} won overall</span>`) +
+    adviceHtml(tip);
 }
 
 function renderCoachDiscipline(r, wrap) {
   const d = r.discipline || {};
   const score = d.score ?? 0;
-  const sCls = score >= 80 ? "st-ok" : score < 50 ? "st-err" : "st-miss";
-  const convTxt = d.first_hit_conv_pct != null ? `${d.first_hit_conv_pct.toFixed(0)}% finish` : `${d.b1_hit_lost ?? 0} lost`;
-  const cards = [
-    ["Greedy re-peeks", d.greedy_repeeks ?? 0, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100 kills`],
-    ["Forced swings", d.swung_after_kill ?? 0, "Retakes, flanks and 2+ enemies"],
-    ["Died reloading", d.bad_reload_deaths ?? 0, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths (10+ bullets left)`],
-    ["Caught without a gun", `${d.caught_util_deaths ?? 0} / ${d.caught_knife_deaths ?? 0}`, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths · ${d.caught_c4_deaths ?? 0} C4`],
-    ["Early crouch", `${(d.early_crouch_pct ?? 0).toFixed(0)}%`, "Rifle bullets 1 and 2 fired crouched"],
-    ["Finishing after first hit", convTxt, `${d.b1_hit_lost ?? 0} lost after you hit first`],
-    ["Died while a player up", d.man_up_deaths ?? 0, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths`],
-    ["After the plant and saves", `${d.post_plant_t_deaths ?? 0} / ${d.saves ?? 0}`, "T deaths after the plant, and saves"],
-    ["Self-Flashes", d.self_flashes ?? 0, `${d.self_blind_deaths ?? 0} died self-blinded`],
-  ];
-
-  const fat = d.fatigue || [];
-  const fatRows = fat.map((f) => `<tr>
-    <td><strong>${esc(f.game_num)}</strong></td>
-    <td class="mono num">${f.matches}</td>
-    <td class="mono num">${f.avg_rating.toFixed(2)}</td>
-    <td class="mono num cell-bar" ${inlineBarStyle(f.avg_adr, 110, "rgba(245,158,11,0.16)")}>${f.avg_adr.toFixed(1)}</td>
-  </tr>`).join("");
-
-  const h1Adr = d.h1_adr ?? 0, h2Adr = d.h2_adr ?? 0;
-  const hDelta = h2Adr - h1Adr;
-  const sideAdjTxt = d.side_adj_h2_delta != null
-    ? ` · Adjusted for side: ${d.side_adj_h2_delta >= 0 ? "+" : ""}${d.side_adj_h2_delta.toFixed(1)}`
-    : "";
-
-  const leaks = [
-    ["bad reload", (d.bad_reload_pct_of_deaths ?? 0) * 1.8, `${(d.bad_reload_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Reload behind cover, or only when under 10 bullets."],
-    ["caught out", (d.caught_pct_of_deaths ?? 0) * 1.4, `${(d.caught_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "Check the angles before you pull out a grenade, knife or bomb."],
-    ["greedy re-peek", (d.greedy_repeeks_per_100k ?? 0) * 1.2, `${(d.greedy_repeeks_per_100k ?? 0).toFixed(1)} per 100K`, "Move after your first kill. Don't peek the same angle again."],
-    ["losing after your first hit", d.first_hit_conv_pct != null && d.first_hit_conv_pct < 65 ? (65 - d.first_hit_conv_pct) * 0.9 : 0, `${(d.first_hit_conv_pct ?? 0).toFixed(0)}% finish`, "After your first hit, pull down sooner."],
-    ["dying while a player up", Math.max(0, (d.man_up_pct_of_deaths ?? 0) - 25) * 0.9, `${(d.man_up_pct_of_deaths ?? 0).toFixed(1)}% of deaths`, "When you're a player up, hold crossfires and make them peek two guns."],
+  const pct = (v, digits = 0) => num(v ?? 0, digits, "%");
+  const noGun = (d.caught_util_deaths ?? 0) + (d.caught_knife_deaths ?? 0) + (d.caught_c4_deaths ?? 0);
+  const habits = [
+    ["reloading at the wrong time", (d.bad_reload_pct_of_deaths ?? 0) * 1.8, "Reload behind cover, or only when under 10 bullets."],
+    ["getting caught without a gun out", (d.caught_pct_of_deaths ?? 0) * 1.4, "Check the angles before you pull out a grenade, knife or bomb."],
+    ["peeking the same angle again", (d.greedy_repeeks_per_100k ?? 0) * 1.2, "Move after your first kill."],
+    ["losing fights after your first hit", d.first_hit_conv_pct != null && d.first_hit_conv_pct < 65 ? (65 - d.first_hit_conv_pct) * 0.9 : 0, "After your first hit, pull down sooner."],
+    ["dying while your team is a player up", Math.max(0, (d.man_up_pct_of_deaths ?? 0) - 25) * 0.9, "Hold crossfires and make them peek two guns."],
   ].sort((a, b) => b[1] - a[1]);
-  const topLeak = leaks[0] && leaks[0][1] > 2 ? `Biggest problem: ${leaks[0][0]} (${leaks[0][2]}). ${leaks[0][3]}` : "Looking good. Keep moving after your kills.";
+  const top = habits[0][1] > 2 ? `Your most costly habit is ${habits[0][0]}. ${habits[0][2]}` : "Looking good. Keep moving after your kills.";
 
-  wrap.innerHTML = `
-    <div class="coach-extra-grid">
-      <div class="ce-pane">
-        <div class="ce-head">
-          <span class="section-title">Discipline</span>
-          <span class="meta-text mono">Score: <strong class="${sCls}">${score}/100</strong></span>
-        </div>
-        <div class="ce-util-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
-          ${cards.map(([lbl, val, sub]) => `<div class="ce-kv"><span class="ce-k">${esc(lbl)}</span><span class="ce-v mono">${esc(val)}</span><span class="meta-text">${esc(sub)}</span></div>`).join("")}
-        </div>
-      </div>
-      <div class="ce-pane">
-        <div class="ce-head">
-          <span class="section-title">Halves and long sessions</span>
-          <span class="meta-text mono">H1→H2 ADR: ${hDelta >= 0 ? "+" : ""}${hDelta.toFixed(1)}${sideAdjTxt}</span>
-        </div>
-        <div class="ce-kv-grid" style="margin-bottom:10px;">
-          <div class="ce-kv"><span class="ce-k">Half 1 (R1–12)</span><span class="ce-v mono">${h1Adr.toFixed(1)} ADR</span><span class="meta-text">${(d.h1_kd ?? 0).toFixed(2)} K/D</span></div>
-          <div class="ce-kv"><span class="ce-k">Half 2 (R13–24)</span><span class="ce-v mono">${h2Adr.toFixed(1)} ADR</span><span class="meta-text">${(d.h2_kd ?? 0).toFixed(2)} K/D</span></div>
-        </div>
-        <table class="hl-table">
-          <thead><tr><th>Game in session</th><th class="num">Matches</th><th class="num">Average score</th><th class="num">Average ADR</th></tr></thead>
-          <tbody>${fatRows || `<tr><td colspan="4" class="meta-text">No session history yet.</td></tr>`}</tbody>
-        </table>
-      </div>
-    </div>
-    <div class="ce-action-note"><strong>Try this:</strong> ${esc(topLeak)}</div>`;
+  wrap.innerHTML =
+    reportSection("Avoidable mistakes", linesHtml([
+      ["Peeked the same angle again", d.greedy_repeeks ?? 0, `${num(d.greedy_repeeks_per_100k ?? 0, 1)} per 100 kills`],
+      ["Died reloading", d.bad_reload_deaths ?? 0, `${pct(d.bad_reload_pct_of_deaths)} of deaths, with 10 or more bullets left`],
+      ["Caught without a gun out", noGun, `${d.caught_util_deaths ?? 0} grenade, ${d.caught_knife_deaths ?? 0} knife, ${d.caught_c4_deaths ?? 0} bomb`],
+      ["Died while a player up", d.man_up_deaths ?? 0, `${pct(d.man_up_pct_of_deaths)} of deaths`],
+      ["Fights won after hitting first", d.first_hit_conv_pct != null ? pct(d.first_hit_conv_pct) : "–", `${d.b1_hit_lost ?? 0} lost`],
+      ["Crouched on the first two bullets", pct(d.early_crouch_pct), "Rifles only"],
+      ["Flashed yourself", d.self_flashes ?? 0, d.self_blind_deaths ? `Died from it ${plural(d.self_blind_deaths, "time")}` : ""],
+      ["Died on T side after the plant", d.post_plant_t_deaths ?? 0, ""],
+      ["Forced swings after a kill", d.swung_after_kill ?? 0, "Retakes, flanks and two or more enemies. Not counted against you"],
+    ]), `<span>Discipline <strong class="${score >= 80 ? "good" : score < 50 ? "bad" : ""}">${score} of 100</strong></span>`) +
+    `<div class="cols-2 section">` +
+    reportSection("First and second half", `<table class="hl-table"><thead><tr><th>Half</th><th class="num">Damage/round</th><th class="num">K/D</th></tr></thead>
+      <tbody><tr><td>First</td><td class="num">${num(d.h1_adr)}</td><td class="num">${num(d.h1_kd, 2)}</td></tr><tr><td>Second</td><td class="num">${num(d.h2_adr)}</td><td class="num">${num(d.h2_kd, 2)}</td></tr></tbody></table>
+      ${d.side_adj_h2_delta != null ? `<p class="meta-text">With the side you played taken out, you do ${Math.abs(d.side_adj_h2_delta).toFixed(1)} ${d.side_adj_h2_delta < 0 ? "less" : "more"} damage per round in the second half.</p>` : ""}`) +
+    reportSection("Playing several matches in a row", `<table class="hl-table"><thead><tr><th>Match of the day</th><th class="num">Matches</th><th class="num">Score</th><th class="num">Damage/round</th></tr></thead>
+      <tbody>${(d.fatigue || []).map((f) => `<tr><td>${esc(f.game_num)}</td><td class="num">${f.matches}</td><td class="num">${num(f.avg_rating, 2)}</td><td class="num">${num(f.avg_adr)}</td></tr>`).join("") || NO_ROWS(4, "Not enough matches yet.")}</tbody></table>`) +
+    `</div>` + adviceHtml(top);
 }
 
 function renderCoachUtility(r, wrap) {
   const u = r.utility || {};
-  const flashIco = typeof csWeaponIcon === "function" ? csWeaponIcon("flashbang") : "";
-  const heIco = typeof csWeaponIcon === "function" ? csWeaponIcon("hegrenade") : "";
-  const smkIco = typeof csWeaponIcon === "function" ? csWeaponIcon("smokegrenade") : "";
-  const molIco = typeof csWeaponIcon === "function" ? csWeaponIcon("molotov") : "";
-
-  const cards = [
-    [flashIco, "Flashes Thrown", u.flashes_thrown ?? 0, `${(u.enemies_per_flash ?? 0).toFixed(2)} enemies per flash`],
-    [flashIco, "Enemies Blinded", u.enemies_flashed ?? 0, `${(u.enemy_flash_s ?? 0).toFixed(1)}s total · ${u.flash_assists ?? 0} assists`],
-    [flashIco, "Team Flashes", u.team_flashes ?? 0, `${(u.team_flash_s ?? 0).toFixed(1)}s of teammates blinded`],
-    [smkIco, "Smokes Thrown", u.smokes_thrown ?? 0, `${((u.smokes_thrown ?? 0) / Math.max(1, r.match_count)).toFixed(1)} / match`],
-    [heIco, "HE Grenades", u.hes_thrown ?? 0, `${u.he_damage ?? 0} damage`],
-    [molIco, "Molotovs", u.molotovs_thrown ?? 0, `${u.fire_damage ?? 0} damage`],
-    [heIco, "Unused when you died", u.unused_util_count ?? 0, `$${(u.unused_util_value ?? 0).toLocaleString()} lost`],
-    [heIco, "Utility damage per match", r.util_dmg_per_match.toFixed(1), `${r.unused_util_per_death.toFixed(2)} grenades left per death`],
-  ];
-
-  const utilTip = (u.team_flash_s ?? 0) >= Math.max(4, (u.enemy_flash_s ?? 0) * 0.6)
-    ? `You blind teammates (${(u.team_flash_s ?? 0).toFixed(1)}s) almost as long as enemies. Throw high pop flashes from behind your team.`
-    : (u.unused_util_value ?? 0) >= 800 && r.unused_util_per_death >= 1.2
-      ? `$${(u.unused_util_value ?? 0).toLocaleString()} of grenades lost when you died. Throw HEs and molotovs early.`
+  const audit = state.coachData?.utility_belt_audit;
+  const perMatch = (n) => `${((n ?? 0) / Math.max(1, r.match_count)).toFixed(1)} per match`;
+  const lost = Number(u.unused_util_value ?? 0);
+  const icon = (w, label) => `${csWeaponIcon(w)}${label}`;
+  const tip = (u.team_flash_s ?? 0) >= Math.max(4, (u.enemy_flash_s ?? 0) * 0.6)
+    ? "You blind teammates almost as long as enemies. Throw high pop flashes from behind your team."
+    : lost >= 800 && r.unused_util_per_death >= 1.2
+      ? `You died with $${lost.toLocaleString("en-US")} of grenades on you. Throw HEs and molotovs early.`
       : (u.enemies_per_flash ?? 0) < 0.7 && (u.flashes_thrown ?? 0) >= 5
-        ? `Only ${(u.enemies_per_flash ?? 0).toFixed(2)} enemies blinded per flash. Learn one pop flash for each site.`
-        : "Good utility use. Keep flashing for your teammates.";
-  const beltAudit = state.coachData?.utility_belt_audit;
-  const beltRows = (beltAudit?.by_map || []).map((m) => `<tr>
-    <td><strong>${esc(m.map_display)}</strong></td>
-    <td class="mono num">${m.matches}</td>
-    <td class="mono num ${m.unused_per_death >= 1.2 ? "st-err" : m.unused_per_death < 0.7 ? "st-ok" : ""}">${m.unused_per_death.toFixed(2)}</td>
-    <td class="mono num">$${Math.round(m.value_per_death).toLocaleString()}</td>
-    <td class="mono num">${m.unused_count}</td>
-    <td class="mono num">${m.early_unused}</td>
-  </tr>`).join("");
-  const beltSection = beltRows ? `
-    <div class="ce-head" style="margin-top:12px;">
-      <span class="section-title">Unused grenades by map</span>
-      <span class="meta-text mono">${beltAudit.total_unused} grenades · $${Number(beltAudit.total_value || 0).toLocaleString()} lost</span>
-    </div>
-    <table class="hl-table">
-      <thead><tr><th>Map</th><th class="num">Matches</th><th class="num">Unused/D</th><th class="num">$/Death</th><th class="num">Total</th><th class="num">Early</th></tr></thead>
-      <tbody>${beltRows}</tbody>
-    </table>
-    <div class="meta-text" style="margin-top:6px;">${esc(beltAudit.tip || "")}</div>` : "";
-  wrap.innerHTML = `
-    <div class="ce-head"><span class="section-title">Utility</span></div>
-    <div class="ce-util-grid">
-      ${cards.map(([ico, lbl, val, sub]) => `<div class="ce-kv">
-        <span class="ce-k">${ico}<span>${esc(lbl)}</span></span>
-        <span class="ce-v mono">${esc(val)}</span>
-        <span class="meta-text">${esc(sub)}</span>
-      </div>`).join("")}
-    </div>
-    ${beltSection}
-    <div class="ce-action-note"><strong>Try this:</strong> ${esc(utilTip)}</div>`;
+        ? `Your flashes blind ${(u.enemies_per_flash ?? 0).toFixed(2)} enemies each. Learn one pop flash for each site.`
+        : "Good grenade use. Keep flashing for your teammates.";
+  wrap.innerHTML =
+    reportSection("What you threw", linesHtml([
+      [icon("flashbang", "Flashbangs"), u.flashes_thrown ?? 0, `${(u.enemies_per_flash ?? 0).toFixed(2)} enemies blinded per flash`],
+      [icon("smokegrenade", "Smokes"), u.smokes_thrown ?? 0, perMatch(u.smokes_thrown)],
+      [icon("hegrenade", "HE grenades"), u.hes_thrown ?? 0, `${u.he_damage ?? 0} damage`],
+      [icon("molotov", "Molotovs"), u.molotovs_thrown ?? 0, `${u.fire_damage ?? 0} damage`],
+    ]), `<span class="meta-text">${num(r.util_dmg_per_match)} grenade damage per match</span>`) +
+    reportSection("What it did", linesHtml([
+      ["Enemies blinded", u.enemies_flashed ?? 0, `${(u.enemy_flash_s ?? 0).toFixed(0)} seconds in total, ${plural(u.flash_assists ?? 0, "flash assist")}`],
+      ["Teammates blinded", u.team_flashes ?? 0, `${(u.team_flash_s ?? 0).toFixed(0)} seconds in total`],
+      ["Grenades you died with", u.unused_util_count ?? 0, `$${lost.toLocaleString("en-US")} lost, ${num(r.unused_util_per_death, 1)} per death`],
+    ])) +
+    (audit?.by_map?.length ? reportSection("Grenades you died with, by map", `<table class="hl-table">
+      <thead><tr><th>Map</th><th class="num">Matches</th><th class="num">Per death</th><th class="num">Money per death</th><th class="num">In total</th><th class="num">Early in the round</th></tr></thead>
+      <tbody>${audit.by_map.map((m) => `<tr><td>${esc(m.map_display)}</td><td class="num">${m.matches}</td><td class="num"><strong class="${m.unused_per_death >= 1.2 ? "bad" : m.unused_per_death < 0.7 ? "good" : ""}">${num(m.unused_per_death, 2)}</strong></td><td class="num">$${Math.round(m.value_per_death)}</td><td class="num">${m.unused_count}</td><td class="num">${m.early_unused}</td></tr>`).join("")}</tbody></table>`) : "") +
+    adviceHtml(tip);
 }
 
 function renderCoachBenchmarks(r, wrap) {
   const rows = COACH_BENCHMARKS.map((b) => {
     const val = b.get(r);
-    if (val == null || !Number.isFinite(val)) {
-      return `<tr><td><strong>${esc(b.label)}</strong></td><td class="mono num">—</td><td colspan="4" class="meta-text">Not enough data</td></tr>`;
-    }
-    let tierIdx = 0;
-    for (let i = 0; i < b.tiers.length; i++) {
-      if (b.higherBetter ? val >= b.tiers[i] : val <= b.tiers[i]) tierIdx = i + 1;
-    }
-    const min = b.tiers[0], max = b.tiers[3];
-    const pct = b.higherBetter
-      ? Math.max(2, Math.min(98, ((val - min) / (max - min)) * 100))
-      : Math.max(2, Math.min(98, ((min - val) / (min - max)) * 100));
-    const badge = tierIdx >= 4 ? "FACEIT 10+" : tierIdx === 0 ? "Below Nova" : BENCH_LABELS[tierIdx - 1];
-    const bCls = tierIdx >= 3 ? "st-ok" : tierIdx <= 1 ? "st-err" : "meta-text";
-    return `<tr>
-      <td><strong>${esc(b.label)}</strong></td>
-      <td class="mono num"><strong>${val.toFixed(b.unit === "ms" ? 0 : b.unit === "°" ? 1 : 0)}${esc(b.unit)}</strong></td>
-      <td class="bench-bar-cell">
-        <div class="bench-track">
-          <span class="bench-tick" style="left:25%"></span>
-          <span class="bench-tick" style="left:50%"></span>
-          <span class="bench-tick" style="left:75%"></span>
-          <span class="bench-marker" style="left:${pct.toFixed(1)}%"></span>
-        </div>
-      </td>
-      <td class="mono num ${bCls}">${esc(badge)}</td>
-    </tr>`;
-  }).join("");
-
-  const scored = COACH_BENCHMARKS.map((b) => {
-    const val = b.get(r);
     if (val == null || !Number.isFinite(val)) return null;
-    const min = b.tiers[0], max = b.tiers[3];
-    const pct = b.higherBetter ? ((val - min) / (max - min)) * 100 : ((min - val) / (min - max)) * 100;
-    return { label: b.label, pct, val, unit: b.unit, target: b.tiers[2] };
-  }).filter(Boolean).sort((a, b) => a.pct - b.pct);
-  const weakBench = scored[0];
-  const benchTip = weakBench
-    ? `Weakest stat: ${weakBench.label} (${weakBench.val.toFixed(weakBench.unit === "ms" ? 0 : weakBench.unit === "°" ? 1 : 0)}${weakBench.unit} against a LE / Faceit 6 target of ${weakBench.target}${weakBench.unit}). Practice that first.`
-    : "Scan more matches to compare by rank.";
-
-  wrap.innerHTML = `
-    <div class="ce-head">
-      <span class="section-title">Rank comparison</span>
-      <span class="meta-text mono">${BENCH_LABELS.join(" · ")}</span>
-    </div>
+    const first = b.tiers[0], last = b.tiers[3];
+    const reached = b.tiers.filter((t) => (b.higherBetter ? val >= t : val <= t)).length;
+    return { ...b, val, reached, pct: ((val - first) / (last - first)) * 100, text: num(val, b.unit === "°" ? 1 : 0, b.unit === "ms" ? " ms" : b.unit) };
+  }).filter(Boolean);
+  const weakest = rows.slice().sort((a, b) => a.pct - b.pct)[0];
+  const goal = BENCH_LABELS[state.benchTierIdx];
+  wrap.innerHTML = reportSection("Compared by rank", `
     <table class="hl-table">
-      <thead><tr><th>Metric</th><th class="num">You</th><th>Ranks, low to pro</th><th class="num">Your rank</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="ce-action-note"><strong>Try this:</strong> ${esc(benchTip)}</div>`;
+      <thead><tr><th>Stat</th><th class="num">You</th><th>Low to high rank</th><th>Plays like</th></tr></thead>
+      <tbody>${rows.map((b) => `<tr><td>${b.label}</td><td class="num"><strong>${b.text}</strong></td>
+        <td><div class="bench-track">${[33.3, 66.6].map((x) => `<span class="bench-tick" style="left:${x}%"></span>`).join("")}<span class="bench-marker" style="left:${Math.max(2, Math.min(98, b.pct)).toFixed(1)}%"></span></div></td>
+        <td class="${b.reached >= 3 ? "good" : b.reached <= 1 ? "bad" : ""}">${b.reached ? BENCH_LABELS[b.reached - 1] : "Below Nova"}</td></tr>`).join("") || NO_ROWS(4, "Not enough data yet.")}</tbody>
+    </table>`, `<label class="check meta-text">Your goal <select id="sel-bench-goal" class="select">${BENCH_LABELS.map((l, i) => `<option value="${i}" ${i === state.benchTierIdx ? "selected" : ""}>${l}</option>`).join("")}</select></label>`) +
+    (weakest ? adviceHtml(`Practice ${weakest.label.toLowerCase()} first. You're at ${weakest.text}, and ${goal} players are at ${weakest.tiers[state.benchTierIdx]}${weakest.unit === "ms" ? " ms" : weakest.unit}.`) : "");
+  $("sel-bench-goal").addEventListener("change", (e) => {
+    state.benchTierIdx = parseInt(e.target.value, 10) || 0;
+    try { localStorage.setItem("coachBenchTier", String(state.benchTierIdx)); } catch { /* storage unavailable */ }
+    renderCoachBenchmarks(r, wrap);
+  });
 }
 
 const CS2_SMOKE_LINEUPS = {
@@ -354,13 +204,13 @@ function buildSmokeLineupsSvg(mapKey, zScale) {
   return `<g class="smoke-lineups-layer">${list.map((l, idx) => {
     const mx = (l.sx + l.tx) * 0.5;
     const my = Math.min(l.sy, l.ty) - 65;
-    const col = l.side === "CT" ? "#38BDF8" : "#F5A623";
+    const col = l.side === "CT" ? "#67C1F5" : "#E3B65B";
     return `<g class="lineup-item" data-lineup-idx="${idx}">
-      <title>${esc(`${l.name} (${l.side} · ${l.kind}): ${l.aim}`)}</title>
+      <title>${esc(`${l.name}, ${l.side} side, ${l.kind.toLowerCase()}. ${l.aim}`)}</title>
       <path d="M${l.sx} ${l.sy} Q${mx} ${my} ${l.tx} ${l.ty}" fill="none" stroke="${col}" stroke-width="${(3.2 * zScale).toFixed(2)}" stroke-dasharray="${(10 * zScale).toFixed(1)} ${(6 * zScale).toFixed(1)}" opacity="0.86"/>
-      <circle cx="${l.sx}" cy="${l.sy}" r="${(9 * zScale).toFixed(2)}" fill="#0B0E14" stroke="${col}" stroke-width="${(3 * zScale).toFixed(2)}"/>
-      <circle cx="${l.tx}" cy="${l.ty}" r="${(26 * zScale).toFixed(2)}" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" stroke-width="${(2.2 * zScale).toFixed(2)}" stroke-dasharray="${(6 * zScale).toFixed(1)} ${(4 * zScale).toFixed(1)}"/>
-      <text x="${l.tx}" y="${(l.ty + 5 * zScale).toFixed(1)}" text-anchor="middle" font-size="${(16 * zScale).toFixed(1)}" font-weight="700" fill="#E6EDF3" stroke="#0B0E14" stroke-width="${(3 * zScale).toFixed(2)}" paint-order="stroke" font-family="JetBrains Mono, monospace">${esc(l.name)}</text>
+      <circle cx="${l.sx}" cy="${l.sy}" r="${(9 * zScale).toFixed(2)}" fill="#07090D" stroke="${col}" stroke-width="${(3 * zScale).toFixed(2)}"/>
+      <circle cx="${l.tx}" cy="${l.ty}" r="${(26 * zScale).toFixed(2)}" fill="rgba(103,193,245,0.22)" stroke="#67C1F5" stroke-width="${(2.2 * zScale).toFixed(2)}" stroke-dasharray="${(6 * zScale).toFixed(1)} ${(4 * zScale).toFixed(1)}"/>
+      <text x="${l.tx}" y="${(l.ty + 5 * zScale).toFixed(1)}" text-anchor="middle" font-size="${(16 * zScale).toFixed(1)}" font-weight="700" fill="#E6EDF3" stroke="#07090D" stroke-width="${(3 * zScale).toFixed(2)}" paint-order="stroke" font-family="Barlow, sans-serif">${esc(l.name)}</text>
     </g>`;
   }).join("")}</g>`;
 }
@@ -384,7 +234,7 @@ function renderCoachHeatmaps(r, wrap) {
   const allPts = r.heatmap_points || [];
   const maps = [...new Set(allPts.map((p) => p.map))];
   if (!maps.length) {
-    wrap.innerHTML = `<div class="meta-text" style="padding:12px 0;">No positions yet. Click <strong>Scan Archive</strong> to add your kills, deaths, flashes and smokes.</div>`;
+    wrap.innerHTML = `<div class="empty"><h2>No positions yet</h2><p>Read your demos again in Settings to see where you get kills and die.</p></div>`;
     return;
   }
   const selMap = maps.includes(state.coachHeatMap) ? state.coachHeatMap : maps[0];
@@ -432,7 +282,7 @@ function renderCoachHeatmaps(r, wrap) {
     ? mapSidePts.filter((p) => !hasZ(p)).length
     : 0;
   const legacyNote = legacyHiddenCount > 0
-    ? `${legacyHiddenCount} legacy dot${legacyHiddenCount === 1 ? "" : "s"} hidden (scan again to split floors)`
+    ? `${plural(legacyHiddenCount, "dot")} from older matches can't be sorted by floor. Read your demos again in Settings to fix that.`
     : "";
   const mapLevelPts = (isMultiLevel && levelFilter !== "all")
     ? mapSidePts.filter((p) => hasZ(p) && (levelFilter === "upper" ? p.z >= radar.splitZ : p.z < radar.splitZ))
@@ -447,7 +297,7 @@ function renderCoachHeatmaps(r, wrap) {
     state.coachHeatSelectedKey = null;
   }
 
-  let bgSvg, toSvg, dotR, strokeW, modeLabel;
+  let bgSvg, toSvg, dotR, strokeW;
   if (radar) {
     const radarFile = (isMultiLevel && levelFilter === "lower") ? radar.lowerFile : radar.file;
     bgSvg = `<image href="${esc(radarFile)}" x="0" y="0" width="1024" height="1024" opacity="0.88" preserveAspectRatio="xMidYMid meet" />`;
@@ -457,7 +307,6 @@ function renderCoachHeatmaps(r, wrap) {
     ];
     dotR = (k) => (k === "k" || k === "d" ? 12.5 : 9);
     strokeW = 3.2;
-    modeLabel = "Click a dot for details";
   } else {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of allPts.filter((q) => q.map === selMap)) {
@@ -476,7 +325,6 @@ function renderCoachHeatmaps(r, wrap) {
     ];
     dotR = (k) => (k === "k" || k === "d" ? 11 : 8);
     strokeW = 2.5;
-    modeLabel = "No radar image for this map. Click a dot for details";
   }
 
   let selectedIdx = -1;
@@ -490,10 +338,10 @@ function renderCoachHeatmaps(r, wrap) {
 
   const circles = ptMeta.map(({ p, idx, cx, cy, baseR }) => {
     const isSel = idx === selectedIdx;
-    const col = p.k === "k" ? "#10B981" : p.k === "d" ? "#EF4444" : p.k === "f" ? "#F59E0B" : "#38BDF8";
+    const col = p.k === "k" ? "#10B981" : p.k === "d" ? "#F0625A" : p.k === "f" ? "#FBBF24" : "#67C1F5";
     const lbl = p.k === "k" ? "Kill" : p.k === "d" ? "Death" : p.k === "f" ? "Flash" : "Smoke";
-    const rTag = p.r ? ` R${p.r}` : "";
-    const wTag = p.w ? ` · ${typeof csWeaponName === "function" ? csWeaponName(p.w) : p.w}` : "";
+    const rTag = p.r ? ` in round ${p.r}` : "";
+    const wTag = p.w ? `, ${csWeaponName(p.w)}` : "";
     const dimOp = selectedIdx >= 0 && !isSel ? "0.42" : "0.92";
     const curR = (baseR * zScale).toFixed(2);
     const curSw = (strokeW * zScale).toFixed(2);
@@ -501,8 +349,8 @@ function renderCoachHeatmaps(r, wrap) {
     return `<circle class="heat-dot${isSel ? " is-sel" : ""}" data-heat-idx="${idx}" data-base-r="${baseR}"
       cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${curR}"
       fill="${col}" fill-opacity="${dimOp}"
-      stroke="rgba(11,14,20,0.92)" stroke-width="${curSw}">
-      <title>${esc(`${lbl}${rTag} (${p.s === 3 ? "CT" : "T"})${wTag}${p.rs ? ": " + p.rs : ""}`)}</title>
+      stroke="rgba(7,9,13,0.92)" stroke-width="${curSw}">
+      <title>${esc(`${lbl}${rTag}, ${p.s === 3 ? "CT" : "T"} side${wTag}${p.rs ? ". " + p.rs : ""}`)}</title>
     </circle>`;
   }).join("");
 
@@ -513,65 +361,31 @@ function renderCoachHeatmaps(r, wrap) {
       fill="none" stroke="#F8FAFC" stroke-width="${(3.5 * sc).toFixed(2)}" stroke-opacity="0.95" pointer-events="none" />`;
     if (!opp) return ring;
     const [ox, oy] = opp;
-    const lineCol = p.k === "d" ? "#EF4444" : "#10B981";
+    const lineCol = p.k === "d" ? "#F0625A" : "#10B981";
     return `
       <line data-heat-sl="line" x1="${ox.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}"
             stroke="${lineCol}" stroke-width="${(4.5 * sc).toFixed(2)}" stroke-dasharray="${(14 * sc).toFixed(1)} ${(9 * sc).toFixed(1)}" stroke-opacity="0.9" pointer-events="none" />
       <circle data-heat-sl="opp" cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="${(10.5 * sc).toFixed(2)}"
-              fill="#0B0E14" stroke="${lineCol}" stroke-width="${(4.5 * sc).toFixed(2)}" pointer-events="none" />
+              fill="#07090D" stroke="${lineCol}" stroke-width="${(4.5 * sc).toFixed(2)}" pointer-events="none" />
       ${ring}`;
   };
 
-  const inMapsTab = wrap.id === "maps-radar-stage";
   const mapObj = (r.maps || []).find((m) => m.map === selMap);
-  const leftControls = inMapsTab
-    ? `<div class="bar-group">
-         <strong class="section-title">${esc(mapObj ? mapObj.map_display : selMap.replace(/^(de|cs)_/, ""))}</strong>
-         ${mapObj?.workshop_url ? `<a class="ext-link" href="#" data-open-url="${esc(mapObj.workshop_url)}">Lineups ↗</a>` : ""}
-       </div>`
-    : `<div class="spray-weapon-pills">${maps.map((m) => `<button class="spray-pill${m === selMap ? " active" : ""}" data-heat-map="${esc(m)}">${esc(m.replace(/^(de|cs)_/, ""))}</button>`).join("")}</div>`;
-
-  const sides = [["all", "All"], ["3", "CT"], ["2", "T"]].map(([id, lbl]) =>
-    `<button class="spray-pill${sideFilter === id ? " active" : ""}" data-heat-side="${id}">${lbl}</button>`).join("");
-
-  const levelControls = isMultiLevel
-    ? `<div class="spray-weapon-pills heat-level-pills" role="group" aria-label="Radar level"${legacyNote ? ` title="${esc(legacyNote)}"` : ""}>${
-        [["all", "All"], ["upper", "Upper"], ["lower", "Lower"]].map(([id, lbl]) =>
-          `<button class="spray-pill${levelFilter === id ? " active" : ""}" type="button" data-heat-level="${id}" aria-pressed="${levelFilter === id}">${lbl}</button>`).join("")
-      }</div>`
-    : "";
-
-  const kindMeta = [
-    ["k", "Kill", "#10B981"],
-    ["d", "Death", "#EF4444"],
-    ["f", "Flash", "#F59E0B"],
-    ["s", "Smoke", "#38BDF8"],
-  ];
-  const kindToggles = kindMeta.map(([k, lbl, col]) => {
-    const isOn = kinds[k] !== false;
-    const cnt = kindCounts[k] || 0;
-    return `<button class="heat-kind-btn${isOn ? " on" : ""}" type="button" data-heat-kind="${k}" aria-pressed="${isOn}" title="Show or hide ${lbl}">
-      <i class="spray-leg-dot" style="background:${col}"></i>${lbl}<span class="heat-kind-cnt mono">${cnt}</span>
-    </button>`;
-  }).join("");
-
+  const choice = (attr, id, label, on) => `<button class="choice ${on ? "active" : ""}" type="button" data-heat-${attr}="${id}" aria-pressed="${on}">${label}</button>`;
+  const sides = [["all", "Both sides"], ["3", "CT"], ["2", "T"]].map(([id, l]) => choice("side", id, l, sideFilter === id)).join("");
+  const levels = isMultiLevel ? `<div class="choices">${[["all", "All floors"], ["upper", "Upper"], ["lower", "Lower"]].map(([id, l]) => choice("level", id, l, levelFilter === id)).join("")}</div>` : "";
+  const kindToggles = [["k", "Kills", "var(--good)"], ["d", "Deaths", "var(--bad)"], ["f", "Flashes", "var(--warn)"], ["s", "Smokes", "var(--link)"]].map(([k, l, col]) =>
+    `<label class="check"><input type="checkbox" data-heat-kind="${k}" ${kinds[k] !== false ? "checked" : ""} /><i class="heat-key" style="background:${col}"></i>${l} <span class="meta-text num">${kindCounts[k] || 0}</span></label>`).join("");
   const showLineups = Boolean(state.coachHeatShowLineups);
-  const lineupCount = (CS2_SMOKE_LINEUPS[selMap.toLowerCase()] || []).length;
-  const lineupToggle = lineupCount > 0
-    ? `<button class="heat-kind-btn${showLineups ? " on" : ""}" type="button" id="btn-heat-lineups" aria-pressed="${showLineups}" title="Show smoke lineups">
-        <i class="spray-leg-dot" style="background:#38BDF8"></i>Lineups<span class="heat-kind-cnt mono">${lineupCount}</span>
-      </button>`
-    : "";
+  const lineupToggle = (CS2_SMOKE_LINEUPS[selMap.toLowerCase()] || []).length
+    ? `<label class="check"><input type="checkbox" id="btn-heat-lineups" ${showLineups ? "checked" : ""} />Smoke lineups</label>` : "";
   const lineupSvg = showLineups ? buildSmokeLineupsSvg(selMap, zScale) : "";
-  const zoomPctLabel = view.z <= 1.01 ? "100%" : `${view.z.toFixed(1)}x`;
-  const zoomControls = `
-    <div class="heat-zoom-group" title="Scroll wheel to zoom · Drag to pan · Double-click to zoom in">
-      <button class="heat-zoom-btn" type="button" id="btn-heat-zout" ${view.z <= 1.01 ? "disabled" : ""} aria-label="Zoom out">−</button>
-      <button class="heat-zoom-btn heat-zoom-pct mono${view.z > 1.01 ? " is-zoomed" : ""}" type="button" id="btn-heat-zreset" title="Reset zoom">${zoomPctLabel}</button>
-      <button class="heat-zoom-btn" type="button" id="btn-heat-zin" ${view.z >= 4.99 ? "disabled" : ""} aria-label="Zoom in">+</button>
+  const zoomControls = `<div class="heat-zoom" title="Scroll to zoom, drag to move">
+      <button class="btn btn-sm" type="button" id="btn-heat-zout" ${view.z <= 1.01 ? "disabled" : ""} aria-label="Zoom out">−</button>
+      <button class="btn btn-sm" type="button" id="btn-heat-zreset" title="Show the whole map">${view.z <= 1.01 ? "100%" : `${view.z.toFixed(1)}x`}</button>
+      <button class="btn btn-sm" type="button" id="btn-heat-zin" ${view.z >= 4.99 ? "disabled" : ""} aria-label="Zoom in">+</button>
     </div>`;
 
-  const deathCount = pts.filter((p) => p.k === "d").length;
   const buildMapAnalysisHtml = () => {
     const mPts = allPts.filter((p) => p.map === selMap);
     const calloutFn = typeof resolveCallout === "function" ? resolveCallout : () => null;
@@ -637,169 +451,64 @@ function renderCoachHeatmaps(r, wrap) {
     const goodUtil = utilList.filter((u) => u.good > u.bad && u.good >= 1).sort((a, b) => b.good - a.good).slice(0, 2);
     const badUtil = utilList.filter((u) => u.bad >= u.good && u.bad >= 2).sort((a, b) => b.bad - a.bad).slice(0, 2);
 
-    const fmtKd = (k, d) => d > 0 ? (k / d).toFixed(2) : (k > 0 ? `${k}.0` : "—");
-    const mapTitle = mapObj ? mapObj.map_display : selMap.replace(/^(de|cs)_/, "");
-    const kpiHtml = mapObj
-      ? `<div class="ma-kpis mono">
-           <div><span>Win%</span><strong class="${mapObj.win_pct >= 55 ? "st-ok" : mapObj.win_pct < 45 ? "st-err" : ""}">${mapObj.win_pct.toFixed(0)}%</strong></div>
-           <div><span>Score</span><strong>${mapObj.rating.toFixed(2)}</strong></div>
-           <div><span>ADR</span><strong>${mapObj.adr.toFixed(0)}</strong></div>
-           <div><span>Opening</span><strong>${mapObj.opening_wr.toFixed(0)}%</strong></div>
-         </div>`
-      : "";
-
-    const sideHtml = `<div class="ma-row-kv mono">
-      <span>CT: <strong>${ctK}K/${ctD}D</strong> (${fmtKd(ctK, ctD)})</span>
-      <span>T: <strong>${tK}K/${tD}D</strong> (${fmtKd(tK, tD)})</span>
-    </div>`;
-
-    const rangeHtml = `<div class="ma-ranges mono">
-      <span>&lt;10m <strong>${rangeB.close[0]}/${rangeB.close[1]}</strong></span>
-      <span>10–22m <strong>${rangeB.mid[0]}/${rangeB.mid[1]}</strong></span>
-      <span>&gt;22m <strong>${rangeB.long[0]}/${rangeB.long[1]}</strong></span>
-    </div>`;
-
-    const strongHtml = strongSpots.length
-      ? strongSpots.map((z) => `<div class="ma-chip ok"><strong>Hold ${esc(z.name)}</strong><span class="mono">${z.k}K / ${z.d}D</span></div>`).join("")
-      : `<div class="meta-text" style="font-size:11px;">No strong spots yet.</div>`;
-
-    const avoidHtml = avoidSpots.length
-      ? avoidSpots.map((z) => {
-          const avgD = z.distCnt ? Math.round(z.distSum / z.distCnt) : 16;
-          const topW = Object.entries(z.held).sort((a, b) => b[1] - a[1])[0]?.[0] || "ak47";
-          const wLbl = typeof csWeaponName === "function" ? csWeaponName(topW) : topW;
-          return `<div class="ma-chip err">
-            <div><strong>Avoid ${esc(z.name)}</strong> <span class="meta-text mono">~${avgD}m · ${esc(wLbl)}</span></div>
-            <div class="bar-group" style="gap:5px;">
-              <span class="mono st-err">${z.k}K / ${z.d}D</span>
-              <button class="btn btn-sm" style="height:20px;padding:0 6px;font-size:10.5px;" type="button" data-map-drill-wpn="${esc(topW)}" data-map-drill-dist="${avgD}" data-map-drill-lbl="${esc(`${mapTitle} · ${z.name}`)}">Practice</button>
-            </div>
-          </div>`;
-        }).join("")
-      : `<div class="meta-text" style="font-size:11px;">No weak spots yet.</div>`;
-
-    const utilParts = [];
-    if (goodUtil.length) {
-      utilParts.push(`<div class="ma-util-line ok">✓ <strong>Good utility:</strong> ${goodUtil.map((u) => `${esc(u.name)} (${u.f}F/${u.s}S)`).join(", ")}</div>`);
-    }
-    if (badUtil.length) {
-      utilParts.push(`<div class="ma-util-line err">✗ <strong>Low-impact:</strong> ${badUtil.map((u) => `${esc(u.name)} (${u.f}F/${u.s}S)`).join(", ")}</div>`);
-    }
-    if (!utilParts.length) {
-      utilParts.push(`<div class="meta-text" style="font-size:11px;">${flashes} flash${flashes === 1 ? "" : "es"} · ${smokes} smoke${smokes === 1 ? "" : "s"} shown on ${esc(mapTitle)}.</div>`);
-    }
-
-    return `<div class="ma-panel">
-      <div class="ma-head">
-        <strong>${esc(mapTitle)}</strong>
-        <span class="meta-text mono">${pts.length} pts</span>
-      </div>
-      ${kpiHtml}
-      ${sideHtml}
-      <div class="ma-sec"><span class="ma-lbl">Fight ranges</span>${rangeHtml}</div>
-      <div class="ma-sec"><span class="ma-lbl">Strong holds</span>${strongHtml}</div>
-      <div class="ma-sec"><span class="ma-lbl">Weak spots</span>${avoidHtml}</div>
-      <div class="ma-sec"><span class="ma-lbl">Flashes and smokes</span>${utilParts.join("")}</div>
-    </div>`;
+    const kd = (k, d) => (d > 0 ? (k / d).toFixed(2) : k > 0 ? k.toFixed(2) : "–");
+    const mapTitle = mapObj ? mapObj.map_display : shortMap(selMap);
+    const row = (label, k, d) => `<tr><td>${label}</td><td class="num">${k}</td><td class="num">${d}</td><td class="num"><strong>${kd(k, d)}</strong></td></tr>`;
+    const spotLine = (z, cls, action = "") => `<div class="ma-line"><span><strong>${esc(z.name)}</strong> <span class="${cls} num">${plural(z.k, "kill")}, ${plural(z.d, "death")}</span></span>${action}</div>`;
+    const practice = (z) => {
+      const dist = z.distCnt ? Math.round(z.distSum / z.distCnt) : 16;
+      const wpn = Object.entries(z.held).sort((a, b) => b[1] - a[1])[0]?.[0] || "ak47";
+      return `<button class="link-btn" type="button" data-map-drill-wpn="${esc(wpn)}" data-map-drill-dist="${dist}" data-map-drill-lbl="${esc(`${mapTitle}, ${z.name}`)}" title="${esc(csWeaponName(wpn))} at ${dist} m">Practice this fight</button>`;
+    };
+    const nadeLine = (label, cls, list) => (list.length ? `<div><span class="${cls}">${label}:</span> ${list.map((u) => esc(u.name)).join(", ")}</div>` : "");
+    return reportSection("Where you do well", strongSpots.map((z) => spotLine(z, "good")).join("") || `<p class="meta-text">No clear spot yet.</p>`) +
+      reportSection("Where you die", avoidSpots.map((z) => spotLine(z, "bad", practice(z))).join("") || `<p class="meta-text">No clear spot yet.</p>`) +
+      reportSection("Fights", `<table class="hl-table"><thead><tr><th></th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th></tr></thead><tbody>
+        ${row(`<span class="side-ct">CT</span>`, ctK, ctD)}${row(`<span class="side-t">T</span>`, tK, tD)}${row("Under 10 m", ...rangeB.close)}${row("10 to 22 m", ...rangeB.mid)}${row("Over 22 m", ...rangeB.long)}</tbody></table>`) +
+      (goodUtil.length || badUtil.length ? reportSection("Flashes and smokes", nadeLine("Led to kills", "good", goodUtil) + nadeLine("Didn't help", "warn", badUtil)) : "");
   };
 
   const buildInspectorHtml = (selIdx) => {
     const analysis = buildMapAnalysisHtml();
-    if (selIdx < 0 || !ptMeta[selIdx]) {
-      return `<div class="heat-event-slot">
-        <div class="heat-event-empty meta-text">Click a dot to see that kill or death.</div>
-      </div>${analysis}`;
-    }
+    if (selIdx < 0 || !ptMeta[selIdx]) return `<p class="meta-text">Pick a dot to see what happened there.</p>${analysis}`;
     const p = ptMeta[selIdx].p;
     const isDeath = p.k === "d";
-    const isKill = p.k === "k";
-    const badgeCls = isDeath ? "err" : isKill ? "ok" : "warn";
-    const badgeTxt = isDeath ? "DEATH" : isKill ? "KILL" : p.k === "f" ? "FLASH" : "SMOKE";
-    const sideTxt = p.s === 3 ? "CT" : p.s === 2 ? "T" : "";
-    const wIco = p.w && typeof csWeaponIcon === "function" ? csWeaponIcon(p.w) : "";
-    const wName = p.w ? (typeof csWeaponName === "function" ? csWeaponName(p.w) : p.w) : "";
-    const metaParts = [
-      p.r ? `R${p.r}` : "",
-      sideTxt,
-      wName ? `${isDeath ? "vs " : ""}${wName}${p.hs ? " (HS)" : ""}` : "",
-      p.dm != null ? `${p.dm}m` : "",
-    ].filter(Boolean).join(" · ");
-
-    const reasonHtml = isDeath
-      ? (p.rs
-          ? `<div class="heat-ins-reason"><strong>Why you died:</strong> ${esc(p.rs)}</div>`
-          : `<div class="heat-ins-reason meta-text">Run <strong>Scan Archive</strong> to add death details to older matches.</div>`)
-      : isKill
-        ? `<div class="heat-ins-reason"><strong>Kill event:</strong> ${esc(metaParts || "Elimination")}${p.ox != null ? " · The dashed green line points to the victim." : ""}</div>`
-        : `<div class="heat-ins-reason"><strong>${esc(badgeTxt)} detonation</strong> ${p.r ? `in R${p.r}` : ""} (${esc(sideTxt)} side).</div>`;
-
-    const tipHtml = p.tip
-      ? `<div class="heat-ins-tip"><strong>Next time:</strong> ${esc(p.tip)}</div>`
-      : "";
-
-    const deathClipHtml = isDeath
-      ? (p.tk != null
-          ? `<div class="heat-death-clip-row">
-               <button class="btn btn-sm btn-primary" type="button"
-                 data-death-clip-mid="${esc(p.mid || "")}"
-                 data-death-clip-round="${esc(p.r || 0)}"
-                 data-death-clip-tick="${esc(p.tk)}"
-                 ${p.mid ? "" : `disabled title="This event has no match ID"`}>Watch death (6s)</button>
-               <span class="meta-text mono heat-death-hint">About 10s, or 25s the first time</span>
-             </div>`
-          : `<div class="heat-death-clip-row">
-               <button class="btn btn-sm" type="button" disabled title="Scan this demo again to watch deaths">Watch death (6s)</button>
-               <span class="meta-text heat-death-hint">Rescan demo to enable</span>
-             </div>`)
-      : "";
-
+    const [word, cls] = { k: ["Kill", "good"], d: ["Death", "bad"], f: ["Flash", "warn"], s: ["Smoke", ""] }[p.k] || ["", ""];
+    const side = p.s === 3 ? "CT" : p.s === 2 ? "T" : "";
+    const facts = [p.w && `${isDeath ? "to " : "with "}${csWeaponName(p.w)}${p.hs ? ", headshot" : ""}`, p.dm != null && `${p.dm} m`, side && `${side} side`].filter(Boolean).join(", ");
+    const clip = !isDeath ? "" : p.tk != null && p.mid
+      ? `<button class="btn btn-sm btn-primary" type="button" data-death-clip-mid="${esc(p.mid)}" data-death-clip-round="${esc(p.r || 0)}" data-death-clip-tick="${esc(p.tk)}" title="ClipSharp makes a 6 second video, which takes up to half a minute">Watch it</button>` : "";
     return `
-      <div class="heat-event-slot">
-        <div class="heat-dock-content ${badgeCls}">
-          <div class="heat-ins-head">
-            <div class="bar-group">
-              <span class="heat-ins-badge ${badgeCls}">${badgeTxt}</span>
-              <span class="wpn-chip mono">${wIco}<span>${esc(metaParts)}</span></span>
-            </div>
-            <div class="bar-group">
-              <button class="btn btn-sm" type="button" data-heat-step="-1" title="Previous event">◀</button>
-              <span class="meta-text mono">${selIdx + 1}/${pts.length}</span>
-              <button class="btn btn-sm" type="button" data-heat-step="1" title="Next event">▶</button>
-              ${p.mid ? `<button class="btn btn-sm" type="button" data-open-match="${esc(p.mid)}">Match ↗</button>` : ""}
-              <button class="btn btn-sm" type="button" data-heat-clear="1" title="Clear selection">✕</button>
-            </div>
-          </div>
-          ${reasonHtml}
-          ${tipHtml}
-          ${deathClipHtml}
-        </div>
+      <div class="event">
+        <h2><span class="${cls}">${word}</span>${p.r ? ` in round ${p.r}` : ""}</h2>
+        <p>${esc(facts)}</p>
+        ${isDeath ? (p.rs ? `<p><strong>Why you died:</strong> ${esc(p.rs)}</p>` : `<p class="meta-text">Read your demos again in Settings to see why.</p>`) : ""}
+        ${p.tip ? `<p><strong>Next time:</strong> ${esc(p.tip)}</p>` : ""}
+        <div class="bar-group">${clip}${p.mid ? `<button class="btn btn-sm" type="button" data-open-match="${esc(p.mid)}">Open match</button>` : ""}
+          <button class="btn btn-sm" type="button" data-heat-step="-1">Previous</button><button class="btn btn-sm" type="button" data-heat-step="1">Next</button><button class="link-btn" type="button" data-heat-clear="1">Clear</button></div>
       </div>${analysis}`;
   };
 
   wrap.innerHTML = `
-    <div class="spray-toolbar">
-      ${leftControls}
-      <div class="bar-group">
-        <div class="spray-weapon-pills">${sides}</div>
-        ${levelControls}
-        <div class="heat-kind-group">${kindToggles}${lineupToggle}</div>
+    <div class="heat-tools">
+      <h1>${esc(mapObj ? mapObj.map_display : shortMap(selMap))}</h1>
+      <div class="choices">${sides}</div>${levels}
+      ${mapObj?.workshop_url ? `<a href="#" data-open-url="${esc(mapObj.workshop_url)}">Practice map on the Workshop</a>` : ""}
+    </div>
+    <div class="heat-tools">${kindToggles}${lineupToggle}</div>
+    ${legacyNote ? `<p class="meta-text">${esc(legacyNote)}</p>` : ""}
+    <div class="heat-frame">
+      <div class="heat-canvas-wrap">
+        <svg viewBox="${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.vw.toFixed(1)} ${view.vw.toFixed(1)}" class="heat-svg${view.z > 1.01 ? " is-zoomed" : ""}" role="img" aria-label="Radar of ${esc(shortMap(selMap))} with your kills and deaths">
+          <rect x="0" y="0" width="1024" height="1024" style="fill:var(--bg-well)" data-heat-bg="1" />
+          ${bgSvg}
+          ${lineupSvg}
+          <g id="heat-sightline-layer" pointer-events="none">${buildSightlineMarkup(selectedIdx, zScale)}</g>
+          <g id="heat-dots-layer">${circles}</g>
+        </svg>
         ${zoomControls}
       </div>
-    </div>
-    ${legacyNote ? `<div class="heat-legacy-note meta-text" title="${esc(legacyNote)}">${esc(legacyNote)}</div>` : ""}
-    <div class="heat-stage">
-      <div class="heat-frame">
-        <div class="heat-canvas-wrap">
-          <svg viewBox="${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.vw.toFixed(1)} ${view.vw.toFixed(1)}" class="heat-svg${view.z > 1.01 ? " is-zoomed" : ""}" role="img" aria-label="Interactive 2D match event radar for ${esc(selMap)}${isMultiLevel && levelFilter !== "all" ? ` (${esc(levelFilter)})` : ""}">
-            <rect x="0" y="0" width="1024" height="1024" fill="#0B0E14" data-heat-bg="1" />
-            ${bgSvg}
-            ${lineupSvg}
-            <g id="heat-sightline-layer" pointer-events="none">${buildSightlineMarkup(selectedIdx, zScale)}</g>
-            <g id="heat-dots-layer">${circles}</g>
-          </svg>
-        </div>
-        <div class="heat-inspector-dock" id="heat-inspector-dock">${buildInspectorHtml(selectedIdx)}</div>
-      </div>
+      <div class="heat-inspector-dock" id="heat-inspector-dock">${buildInspectorHtml(selectedIdx)}</div>
     </div>`;
 
   const svg = wrap.querySelector(".heat-svg");
@@ -808,7 +517,7 @@ function renderCoachHeatmaps(r, wrap) {
   const zOutBtn = wrap.querySelector("#btn-heat-zout");
   const zResetBtn = wrap.querySelector("#btn-heat-zreset");
   const zInBtn = wrap.querySelector("#btn-heat-zin");
-  wrap.querySelector("#btn-heat-lineups")?.addEventListener("click", () => {
+  wrap.querySelector("#btn-heat-lineups")?.addEventListener("change", () => {
     state.coachHeatShowLineups = !state.coachHeatShowLineups;
     renderCoachHeatmaps(r, wrap);
   });
@@ -943,24 +652,15 @@ function renderCoachHeatmaps(r, wrap) {
       const mid = deathBtn.dataset.deathClipMid || "";
       const round = parseInt(deathBtn.dataset.deathClipRound || "0", 10);
       const tick = parseInt(deathBtn.dataset.deathClipTick || "0", 10);
-      const steamid64 = $("sel-coach-player")?.value || state.coachData?.steamid64 || "";
-      if (!mid || !steamid64 || !Number.isFinite(tick) || tick < 0) {
-        if (typeof toast === "function") toast("No details for this death.", 3500, "err");
-        return;
-      }
+      const steamid64 = selectedPlayer();
+      if (!mid || !steamid64 || !Number.isFinite(tick) || tick < 0) { toast("There's no recording data for this death.", 3500, "err"); return; }
       ipc("coach.death_clip", { match_id: mid, steamid64, round: Number.isFinite(round) ? round : 0, tick })
         .then((res) => {
-          if (typeof toast !== "function") return;
-          if (res?.action === "queued" || res?.action === "launched")
-            toast(`ClipSharp is making the clip for round ${round}.`, 3500, "ok");
-          else if (res?.action === "github")
-            toast("ClipSharp isn't installed, so its GitHub page is open.", 3200);
-          else if (res?.ok === false)
-            toast(res.error || "Couldn't ask ClipSharp for the clip.", 4000, "err");
+          if (res?.action === "queued" || res?.action === "launched") toast("ClipSharp is making the video. It opens there in up to half a minute.", 4500, "ok");
+          else if (res?.action === "github") toast("Videos need ClipSharp, so its download page is open.", 4000);
+          else if (res?.ok === false) toast(res.error || "ClipSharp couldn't make the video.", 4000, "err");
         })
-        .catch((err) => {
-          if (typeof toast === "function") toast(`Clip failed: ${err.message}`, 4000, "err");
-        });
+        .catch((e) => toast(`Couldn't make the video: ${e.message}`, 4000, "err"));
       return;
     }
     const drillBtn = e.target?.closest?.("[data-map-drill-wpn]");
@@ -969,8 +669,7 @@ function renderCoachHeatmaps(r, wrap) {
       state.sprayDistM = parseInt(drillBtn.dataset.mapDrillDist, 10) || 16;
       state.sprayContextLabel = drillBtn.dataset.mapDrillLbl || null;
       state.coachSprayMode = "practice";
-      state.mechSubtab = "spray";
-      if (typeof switchTab === "function") switchTab("mechanics");
+      switchTab("mechanics");
       return;
     }
     const stepBtn = e.target?.closest?.("[data-heat-step]");
@@ -989,11 +688,6 @@ function renderCoachHeatmaps(r, wrap) {
   zOutBtn?.addEventListener("click", () => zoomAt(1 / 1.4));
   zResetBtn?.addEventListener("click", () => applyView(1, 0, 0));
 
-  wrap.querySelectorAll("[data-heat-map]").forEach((btn) => btn.addEventListener("click", () => {
-    state.coachHeatMap = btn.dataset.heatMap;
-    state.coachHeatSelectedKey = null;
-    renderCoachHeatmaps(r, wrap);
-  }));
   wrap.querySelectorAll("[data-heat-side]").forEach((btn) => btn.addEventListener("click", () => {
     state.coachHeatSide = btn.dataset.heatSide;
     state.coachHeatSelectedKey = null;
@@ -1003,7 +697,7 @@ function renderCoachHeatmaps(r, wrap) {
     state.coachHeatLevel = btn.dataset.heatLevel;
     renderCoachHeatmaps(r, wrap);
   }));
-  wrap.querySelectorAll("[data-heat-kind]").forEach((btn) => btn.addEventListener("click", () => {
+  wrap.querySelectorAll("[data-heat-kind]").forEach((btn) => btn.addEventListener("change", () => {
     const k = btn.dataset.heatKind;
     state.coachHeatKinds[k] = state.coachHeatKinds[k] === false;
     state.coachHeatSelectedKey = null;

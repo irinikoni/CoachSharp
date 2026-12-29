@@ -1,16 +1,17 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace CoachSharp.App;
 
-public sealed record ClipperPresence(bool Detected, string Reason)
+public sealed record ClipperPresence(bool Detected, string Reason, bool Running = false)
 {
     public static readonly ClipperPresence Absent = new(false, "standalone");
 }
 
 /// <summary>
-/// Checks whether ClipSharp is running or installed/known on this PC.
-/// Local background demo import &amp; backup only run when <see cref="ClipperPresence.Detected"/> is false.
+/// Checks whether ClipSharp is running or installed/known on this PC. Background demo import rests only
+/// while it is running; being installed is not enough, because then nothing would import new matches.
 /// </summary>
 internal static class ClipperPresenceDetector
 {
@@ -18,15 +19,7 @@ internal static class ClipperPresenceDetector
 
     public static ClipperPresence Detect()
     {
-        // 1. Suite registry pointer (suite.json, strictly read-only)
-        try
-        {
-            if (SuiteBridge.ReadPeerPointer() != null)
-                return new(true, "suite registry");
-        }
-        catch { }
-
-        // 2. Live single-instance mutex (checks ClipSharp + legacy CS2Clipper mutex)
+        // 1. Live single-instance mutex (checks ClipSharp + legacy CS2Clipper mutex)
         foreach (var mName in new[] { ClipperMutexName, @"Local\CS2ClipperNet_SingleInstance" })
         {
             try
@@ -34,13 +27,13 @@ internal static class ClipperPresenceDetector
                 if (Mutex.TryOpenExisting(mName, out var mutex))
                 {
                     mutex.Dispose();
-                    return new(true, "running (mutex)");
+                    return new(true, "running (mutex)", Running: true);
                 }
             }
             catch { }
         }
 
-        // 3. Running process by name (checks ClipSharp + legacy CS2Clipper)
+        // 2. Running process by name (checks ClipSharp + legacy CS2Clipper)
         foreach (var pName in new[] { "ClipSharp", "CS2Clipper" })
         {
             try
@@ -51,10 +44,18 @@ internal static class ClipperPresenceDetector
                 {
                     try { p.Dispose(); } catch { }
                 }
-                if (any) return new(true, "running (PID)");
+                if (any) return new(true, "running (PID)", Running: true);
             }
             catch { }
         }
+
+        // 3. Suite registry pointer (suite.json, strictly read-only)
+        try
+        {
+            if (SuiteBridge.ReadPeerPointer() != null)
+                return new(true, "suite registry");
+        }
+        catch { }
 
         // 4. Known app data directories (ClipSharp + legacy CS2Clipper, strictly read-only)
         try
@@ -79,9 +80,10 @@ internal static class ClipperPresenceDetector
         catch { }
 
         // 6. Registered Windows Uninstall entry (HKCU / HKLM)
-        if (HasUninstallEntry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
+        if (OperatingSystem.IsWindows() &&
+            (HasUninstallEntry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
             HasUninstallEntry(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") ||
-            HasUninstallEntry(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"))
+            HasUninstallEntry(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")))
         {
             return new(true, "installed (Registry)");
         }
@@ -145,6 +147,7 @@ internal static class ClipperPresenceDetector
         }
 
         // 3. Registry Uninstall InstallLocation / DisplayIcon
+        if (!OperatingSystem.IsWindows()) return null;
         foreach (var (root, subPath) in new[]
         {
             (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -159,6 +162,7 @@ internal static class ClipperPresenceDetector
         return null;
     }
 
+    [SupportedOSPlatform("windows")]
     private static string? FindExeInUninstall(RegistryKey root, string subPath)
     {
         try
@@ -193,6 +197,7 @@ internal static class ClipperPresenceDetector
         return null;
     }
 
+    [SupportedOSPlatform("windows")]
     private static bool HasUninstallEntry(RegistryKey root, string subPath)
     {
         try

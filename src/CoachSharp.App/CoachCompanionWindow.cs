@@ -219,13 +219,20 @@ internal sealed class CoachCompanionWindow : IDisposable
     private double _dpiScale = 1.0;
     private bool _disposed;
 
-    public CoachCompanionWindow(SuiteActionDto? initialAction = null)
+    public CoachCompanionWindow(SuiteActionDto? initialAction = null, bool startInTray = false)
     {
         _instance = this;
+        _hiddenToTray = startInTray;
         if (initialAction != null)
             _pendingSuiteActions.Enqueue(initialAction);
         _settings = CoachPaths.LoadSettings();
         _ledger = new MatchLedgerStore(CoachPaths.GetSharedLedgerDbPath());
+        try
+        {
+            int merged = LedgerMerge.CopyMissingStats(CoachPaths.GetOwnLedgerDbPath(), _ledger.DbPath);
+            if (merged > 0) SafeLog.Warn($"Copied {merged} rows from CoachSharp's own database into the shared one.");
+        }
+        catch (Exception ex) { SafeLog.Warn($"Couldn't copy older matches: {ex.Message}"); }
         _overlay.SetCorner(_settings.OverlayCorner);
 
         _watcher = new LocalDemoWatcherService(
@@ -236,6 +243,11 @@ internal sealed class CoachCompanionWindow : IDisposable
             {
                 InvalidateFreezetimeTipCache();
                 var evt = new JsonObject { ["type"] = "evt", ["name"] = "demo.imported", ["file"] = fileName };
+                PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
+            },
+            (done, total) =>
+            {
+                var evt = new JsonObject { ["type"] = "evt", ["name"] = "scan.progress", ["done"] = done, ["total"] = total };
                 PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
             });
 
@@ -248,11 +260,6 @@ internal sealed class CoachCompanionWindow : IDisposable
             () => PostUi(_overlay.Hide),
             corner => PostUi(() => _overlay.SetCorner(corner)),
             ApplyGsiSettings,
-            (done, total) =>
-            {
-                var evt = new JsonObject { ["type"] = "evt", ["name"] = "scan.progress", ["done"] = done, ["total"] = total };
-                PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
-            },
             GetLiveRoundsSnapshot,
             GetHotkeyState,
             () => PostUi(_overlay.HideBuyAdvice),
@@ -260,7 +267,13 @@ internal sealed class CoachCompanionWindow : IDisposable
             advice => PostUi(() => _overlay.ShowBuyAdvice(advice, OverlaySamples.Rounds, _settings.FreezetimeTipEnabled ? OverlaySamples.AimTip : null)),
             summary => PostUi(() => _overlay.ShowPostDeath(summary, OverlaySamples.Rounds)),
             () => _overlay.GetDisplaySnapshot(),
-            () => PostUi(RefreshActiveBuyAdviceOverlay));
+            () => PostUi(RefreshActiveBuyAdviceOverlay),
+            PickFolder,
+            () =>
+            {
+                NativeUi.SetStartWithWindows(_settings.LaunchOnBoot);
+                RunOnUi(() => { RegisterOverlayHotkey(); return true; });
+            });
 
         _roundCoach.FreezetimeTipProvider = (map, team) =>
             _settings.OverlayEnabled && _settings.FreezetimeTipEnabled
@@ -324,15 +337,15 @@ internal sealed class CoachCompanionWindow : IDisposable
             _ = DwmSetWindowAttribute(_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
             int round = DWMWCP_ROUND;
             _ = DwmSetWindowAttribute(_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-            // COLORREF is 0x00BBGGRR: #2a303d border, #161920 caption (identical to ClipSharp)
-            int border = 0x003D302A;
+            // COLORREF is 0x00BBGGRR: #4A3C2E border, #281F17 caption (identical to ClipSharp)
+            int border = 0x002E3C4A;
             _ = DwmSetWindowAttribute(_hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
-            int cap = 0x00201916;
+            int cap = 0x00171F28;
             _ = DwmSetWindowAttribute(_hwnd, DWMWA_CAPTION_COLOR, ref cap, sizeof(int));
             SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             AddTrayIcon();
             RegisterOverlayHotkey();
-            ShowWindow(_hwnd, SW_SHOW);
+            if (!_hiddenToTray) ShowWindow(_hwnd, SW_SHOW);
         }
 
         ApplyGsiSettings();
@@ -340,7 +353,7 @@ internal sealed class CoachCompanionWindow : IDisposable
         SuiteBridge.WritePointer();
         StartSuiteEventListeners();
 
-        EnsureWebView();
+        if (!_hiddenToTray) EnsureWebView();
 
         while (GetMessageW(out var msg, IntPtr.Zero, 0, 0))
         {
@@ -365,7 +378,12 @@ internal sealed class CoachCompanionWindow : IDisposable
         }, err =>
         {
             SafeLog.Error($"CoachSharp WebView2 error: {err}");
-            PostUi(CloseWebView); // start fresh the next time the window is shown
+            PostUi(() =>
+            {
+                CloseWebView(); // start fresh the next time the window is shown
+                NativeUi.OfferWebView2(_hwnd, err);
+                HideToTray();
+            });
         });
     }
 
@@ -439,44 +457,15 @@ internal sealed class CoachCompanionWindow : IDisposable
         }
     }
 
-    private static CoachLiveRoundDto ToLiveRoundDto(GsiRoundFeedback fb) => new(
-        Round: fb.Round,
-        Map: fb.MapName,
-        Team: fb.Team,
-        Won: fb.Won,
-        Kills: fb.Kills,
-        Headshots: fb.Headshots,
-        Damage: fb.Damage,
-        Died: fb.Died,
-        Severity: fb.Severity,
-        Headline: fb.Headline,
-        Issues: fb.Issues.ToList(),
-        Tip: fb.Tip);
-
     private void OnRoundEnded(GsiRoundFeedback fb)
     {
-        var dto = ToLiveRoundDto(fb);
+        var dto = LiveEvents.ToLiveRoundDto(fb);
         lock (_liveGate)
         {
-            if (_liveRounds.Count > 0)
-            {
-                var prev = _liveRounds[^1];
-                if ((!string.IsNullOrWhiteSpace(dto.Map) && !string.Equals(prev.Map, dto.Map, StringComparison.OrdinalIgnoreCase)) ||
-                    (dto.Round <= 1 && _liveRounds.Count > 1))
-                {
-                    _liveRounds.Clear();
-                }
-            }
-            _liveRounds.Add(dto);
-            if (_liveRounds.Count > 40) _liveRounds.RemoveAt(0);
+            LiveEvents.AddRound(_liveRounds, dto);
         }
 
-        var evt = new JsonObject
-        {
-            ["type"] = "evt",
-            ["name"] = "gsi.round",
-            ["round"] = JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachLiveRoundDto),
-        };
+        var evt = LiveEvents.Round(dto);
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
@@ -506,30 +495,7 @@ internal sealed class CoachCompanionWindow : IDisposable
             ? advice
             : advice with { HistoricalTip = null };
 
-        var dto = new CoachLiveBuyDto(
-            Round: effective.Round,
-            Map: effective.MapName,
-            Team: effective.Team,
-            IsPistolRound: effective.IsPistolRound,
-            StartWealth: effective.StartWealth,
-            CurrentMoney: effective.CurrentMoney,
-            EquipValue: effective.EquipValue,
-            TargetSpend: effective.TargetSpend,
-            ReserveFloor: effective.ReserveFloor,
-            LossStreak: effective.LossStreak,
-            NextLossBonus: effective.NextLossBonus,
-            BuyCall: effective.BuyCall,
-            Severity: effective.Severity,
-            ActionHeadline: effective.ActionHeadline,
-            Checklist: effective.Checklist.ToList(),
-            HistoricalTip: effective.HistoricalTip);
-
-        var evt = new JsonObject
-        {
-            ["type"] = "evt",
-            ["name"] = "gsi.buy",
-            ["buy"] = JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachLiveBuyDto),
-        };
+        var evt = LiveEvents.Buy(effective);
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
@@ -552,28 +518,7 @@ internal sealed class CoachCompanionWindow : IDisposable
 
     private void OnPlayerDied(GsiPostDeathSummary summary)
     {
-        var dto = new CoachLiveDeathDto(
-            Round: summary.Round,
-            Map: summary.MapName,
-            Team: summary.Team,
-            Kills: summary.Kills,
-            Damage: summary.Damage,
-            Money: summary.Money,
-            LossStreak: summary.LossStreak,
-            NextLossBonus: summary.NextLossBonus,
-            ProjectedNextCash: summary.ProjectedNextCash,
-            NextBuyForecast: summary.NextBuyForecast,
-            Severity: summary.Severity,
-            Headline: summary.Headline,
-            Issues: summary.Issues.ToList(),
-            Tip: summary.Tip);
-
-        var evt = new JsonObject
-        {
-            ["type"] = "evt",
-            ["name"] = "gsi.death",
-            ["death"] = JsonSerializer.SerializeToNode(dto, CoachJsonContext.Default.CoachLiveDeathDto),
-        };
+        var evt = LiveEvents.Death(summary);
         PostUi(() => _webView.PostWebMessageAsJson(evt.ToJsonString()));
 
         if (!_settings.OverlayEnabled) return;
@@ -596,7 +541,7 @@ internal sealed class CoachCompanionWindow : IDisposable
             version = _tipCacheVersion;
         }
 
-        var (tip, aimTip) = ReadTipsFromDb(normMap, normTeam);
+        var (tip, aimTip) = LiveEvents.ReadTipsFromDb(normMap, normTeam);
         lock (_tipCacheGate)
         {
             if (_tipCacheVersion == version)
@@ -626,83 +571,6 @@ internal sealed class CoachCompanionWindow : IDisposable
             _cachedTipValue = null;
             _cachedAimTip = null;
             _hasCachedTip = false;
-        }
-    }
-
-    private static (string? MapTip, string? AimTip) ReadTipsFromDb(string normMap, string normTeam)
-    {
-        var dbPath = CoachPaths.GetSharedLedgerDbPath();
-        if (!File.Exists(dbPath)) return (null, null);
-        try
-        {
-            var connStr = new SqliteConnectionStringBuilder
-            {
-                DataSource = dbPath,
-                Mode = SqliteOpenMode.ReadOnly,
-            }.ToString();
-            using var conn = new SqliteConnection(connStr);
-            conn.Open();
-            using (var pragma = conn.CreateCommand())
-            {
-                pragma.CommandText = "PRAGMA busy_timeout=5000;";
-                pragma.ExecuteNonQuery();
-            }
-
-            var players = new List<(ulong Sid, int Count)>();
-            using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = "SELECT steamid64, COUNT(*) AS cnt FROM player_match_stats GROUP BY steamid64 ORDER BY cnt DESC;";
-                using var rd = cmd.ExecuteReader();
-                while (rd.Read())
-                {
-                    if (ulong.TryParse(rd.GetString(0), NumberStyles.Integer, CultureInfo.InvariantCulture, out var sid))
-                        players.Add((sid, rd.GetInt32(1)));
-                }
-            }
-            if (players.Count == 0) return (null, null);
-
-            ulong targetSid = 0;
-            try
-            {
-                var localSids = SteamEnvironment.DetectSteamAccounts(SteamEnvironment.FindSteamPath())
-                    .Select(a => a.SteamId64)
-                    .ToHashSet();
-                targetSid = players.FirstOrDefault(p => localSids.Contains(p.Sid)).Sid;
-            }
-            catch { }
-            if (targetSid == 0) targetSid = players[0].Sid;
-
-            List<PlayerMatchStats> ReadMatches(string? map, int limit)
-            {
-                var matches = new List<PlayerMatchStats>();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = $"""
-                    SELECT stats_json FROM player_match_stats
-                    WHERE steamid64 = $sid{(map == null ? "" : " AND LOWER(map) = LOWER($map)")}
-                    ORDER BY played_at_utc DESC, match_id DESC
-                    LIMIT {limit};
-                    """;
-                cmd.Parameters.AddWithValue("$sid", targetSid.ToString(CultureInfo.InvariantCulture));
-                if (map != null) cmd.Parameters.AddWithValue("$map", map);
-                using var rd = cmd.ExecuteReader();
-                while (rd.Read())
-                {
-                    try
-                    {
-                        var s = JsonSerializer.Deserialize(rd.GetString(0), CoreJsonContext.Default.PlayerMatchStats);
-                        if (s != null) matches.Add(s);
-                    }
-                    catch { }
-                }
-                return matches;
-            }
-
-            return (FreezetimeTipBuilder.Build(ReadMatches(normMap, 50), normMap, normTeam), AimReview.BuildTip(ReadMatches(null, 10)));
-        }
-        catch (Exception ex)
-        {
-            SafeLog.Warn($"Freezetime tip read skipped: {ex.Message}");
-            return (null, null);
         }
     }
 
@@ -990,10 +858,10 @@ internal sealed class CoachCompanionWindow : IDisposable
                 AppendMenuW(menu, MF_STRING | (_settings.OverlayEnabled ? MF_CHECKED : 0u), new UIntPtr(IDM_TRAY_OVERLAY), overlayLabel);
                 var imp = _watcher.GetStatus();
                 var autoLabel = imp.ClipperDetected
-                    ? "Auto-import: off (ClipSharp)"
+                    ? "New matches: ClipSharp adds them"
                     : _settings.AutoImportEnabled
-                        ? "Auto-import: on"
-                        : "Auto-import: off";
+                        ? "New matches: added automatically"
+                        : "New matches: automatic import is off";
                 AppendMenuW(menu, MF_STRING | MF_GRAYED, new UIntPtr(IDM_TRAY_AUTOIMPORT), autoLabel);
                 AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
                 AppendMenuW(menu, MF_STRING, new UIntPtr(IDM_TRAY_QUIT), "Quit");
@@ -1069,6 +937,20 @@ internal sealed class CoachCompanionWindow : IDisposable
                 _webView.PostWebMessageAsJson(evt.ToJsonString());
             }
         }
+    }
+
+    private string? PickFolder(string title) => RunOnUi(() => NativeUi.PickFolder(_hwnd, title));
+
+    /// <summary>Runs on the window's thread and waits. Requests arrive on pool threads, so this never waits on itself.</summary>
+    private T RunOnUi<T>(Func<T> action)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        PostUi(() =>
+        {
+            try { done.SetResult(action()); }
+            catch (Exception ex) { done.SetException(ex); }
+        });
+        return done.Task.GetAwaiter().GetResult();
     }
 
     private void PostUi(Action action)

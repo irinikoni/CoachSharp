@@ -67,10 +67,10 @@
       return renderSprayModeSwitch(activeMode);
     }
     const modes = [
-      ["analysis", "Match analysis"],
-      ["practice", "2D Practice"],
-      ["strafe", "Counter-Strafe"],
-      ["duel", "Peek Duel"],
+      ["analysis", "Your spray"],
+      ["practice", "Spray practice"],
+      ["strafe", "Stopping practice"],
+      ["duel", "Duel practice"],
     ];
     return `<div class="spray-mode-switch" role="tablist">${modes.map(([id, lbl]) => {
       const on = activeMode === id;
@@ -96,7 +96,7 @@
       const next = setSprayAudioEnabled(!isSprayAudioEnabled());
       btn.classList.toggle("btn-sib-active", next);
       btn.setAttribute("aria-pressed", next ? "true" : "false");
-      btn.textContent = next ? "Audio: On" : "Audio: Off";
+      btn.textContent = next ? "Sound on" : "Sound off";
       if (next && typeof ensureSprayAudioContext === "function") {
         ensureSprayAudioContext();
         if (typeof playSprayShotTick === "function") playSprayShotTick(1);
@@ -120,25 +120,25 @@
     if (!evalRes) {
       return `<div class="rank-eval-card">
         <div class="rank-eval-summary">
-          <span class="spray-stat-k">Premier and Faceit ranks</span>
-          <div class="meta-text" style="margin-top:4px;">Win the duel to see which Premier and Faceit ranks you'd have beaten.</div>
+          <span class="spray-stat-k">Which ranks would you beat?</span>
+          <div class="meta-text" style="margin-top:4px;">Win a duel to find out.</div>
         </div>
       </div>`;
     }
 
     const high = evalRes.highestBeaten;
     const summaryTitle = high
-      ? `Beats up to ${safeEsc(high.premierLabel)} (${safeEsc(high.faceitLabel)})`
+      ? `Up to ${safeEsc(high.premierLabel)} (${safeEsc(high.faceitLabel)})`
       : "No rank beaten this time";
     const summaryCls = high ? "is-win" : "is-loss";
 
     const rows = evalRes.tiers.map((t) => {
       const cls = t.beaten ? "is-win" : "is-loss";
       const isSelected = t.id === selectedTierId;
-      const badgeTxt = t.beaten ? "BEAT" : "LOSS";
+      const badgeTxt = t.beaten ? "Beaten" : "Too fast";
       const deltaTxt = t.deltaMs == null
-        ? `${t.tierTtkMs}ms target`
-        : `${t.deltaMs <= 0 ? "" : "+"}${t.deltaMs}ms vs ${t.tierTtkMs}ms`;
+        ? `${t.tierTtkMs} ms`
+        : `${t.deltaMs <= 0 ? "" : "+"}${t.deltaMs}ms`;
       return `<div class="rank-tier-row ${cls}${isSelected ? " is-selected" : ""}">
         <div class="rank-tier-main">
           <span class="rank-tier-badge">${badgeTxt}</span>
@@ -156,7 +156,7 @@
 
     return `<div class="rank-eval-card">
       <div class="rank-eval-summary ${summaryCls}">
-        <span class="spray-stat-k">Who you beat</span>
+        <span class="spray-stat-k">You would beat</span>
         <strong class="rank-eval-headline">${summaryTitle}</strong>
       </div>
       <div class="rank-tier-list">${rows}</div>
@@ -205,13 +205,13 @@
   function drawPerspectiveWorld(ctx, w, h, cam, walls, enemySpec, mapOpts) {
     const mapKey = String(mapOpts?.map || "").toLowerCase();
     const palettes = {
-      de_mirage: { sky: "#090D16", floor: "#1C1814", wallN: [46, 39, 32], wallE: [34, 28, 22], crate: [74, 55, 36], trim: "rgba(245,158,11,0.58)" },
-      de_dust2: { sky: "#0B0E14", floor: "#201B13", wallN: [56, 46, 32], wallE: [42, 34, 24], crate: [68, 52, 36], trim: "rgba(251,191,36,0.55)" },
+      de_mirage: { sky: "#090D16", floor: "#1C1814", wallN: [46, 39, 32], wallE: [34, 28, 22], crate: [74, 55, 36], trim: "rgba(251,191,36,0.58)" },
+      de_dust2: { sky: "#07090D", floor: "#201B13", wallN: [56, 46, 32], wallE: [42, 34, 24], crate: [68, 52, 36], trim: "rgba(251,191,36,0.55)" },
       de_inferno: { sky: "#090C14", floor: "#181414", wallN: [52, 36, 31], wallE: [38, 26, 22], crate: [84, 50, 32], trim: "rgba(249,115,22,0.55)" },
-      de_anubis: { sky: "#080D16", floor: "#191B1E", wallN: [48, 46, 40], wallE: [35, 33, 29], crate: [56, 52, 42], trim: "rgba(56,189,248,0.50)" },
+      de_anubis: { sky: "#080D16", floor: "#191B1E", wallN: [48, 46, 40], wallE: [35, 33, 29], crate: [56, 52, 42], trim: "rgba(103,193,245,0.50)" },
       de_nuke: { sky: "#070B12", floor: "#121821", wallN: [32, 40, 52], wallE: [22, 28, 38], crate: [46, 58, 72], trim: "rgba(250,204,21,0.55)" },
     };
-    const pal = palettes[mapKey] || { sky: "#0E1624", floor: "#1D2636", wallN: [68, 84, 108], wallE: [46, 58, 76], crate: [84, 68, 50], trim: "rgba(245,158,11,0.78)" };
+    const pal = palettes[mapKey] || { sky: "#0E1624", floor: "#1D2636", wallN: [68, 84, 108], wallE: [46, 58, 76], crate: [84, 68, 50], trim: "rgba(251,191,36,0.78)" };
 
     const yawRad = (cam.yawDeg * Math.PI) / 180;
     const cosY = Math.cos(yawRad);
@@ -285,7 +285,7 @@
     for (let gy = 0; gy <= 520; gy += gridStep) drawFloorSeg(0, gy, 800, gy);
 
     // Subtle horizon cue
-    ctx.strokeStyle = "rgba(56,189,248,0.14)";
+    ctx.strokeStyle = "rgba(103,193,245,0.14)";
     ctx.beginPath();
     ctx.moveTo(0, horizonY);
     ctx.lineTo(w, horizonY);
@@ -371,7 +371,7 @@
             }
 
             // Crisp map-themed top trim + corner vertical seams + base occlusion edge
-            ctx.strokeStyle = box.kind === "blue" ? "rgba(56,189,248,0.65)" : pal.trim;
+            ctx.strokeStyle = box.kind === "blue" ? "rgba(103,193,245,0.65)" : pal.trim;
             ctx.lineWidth = 1.4;
             ctx.beginPath();
             ctx.moveTo(tl.sx, tl.sy);
@@ -384,7 +384,7 @@
               const cx = (tl.sx + tr.sx + br.sx + bl.sx) * 0.25;
               const cy = (tl.sy + tr.sy + br.sy + bl.sy) * 0.25;
               ctx.fillStyle = "rgba(232,236,243,0.42)";
-              ctx.font = `600 ${Math.max(8, Math.min(12, Math.round(faceW * 0.085)))}px 'JetBrains Mono', monospace`;
+              ctx.font = `600 ${Math.max(8, Math.min(12, Math.round(faceW * 0.085)))}px 'Albert Sans', 'Segoe UI', sans-serif`;
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.fillText(box.label, cx, cy);
@@ -427,7 +427,7 @@
             ctx.globalAlpha = enemySpec.alpha ?? 0.96;
             const torsoTop = headP.sy + headR * 1.15;
             const torsoH = Math.max(10, footP.sy - torsoTop);
-            ctx.fillStyle = enemySpec.hp <= 0 ? "#475569" : "#EF4444";
+            ctx.fillStyle = enemySpec.hp <= 0 ? "#475569" : "#F0625A";
             ctx.strokeStyle = "#F8FAFC";
             ctx.lineWidth = 1.2;
             ctx.fillRect(headP.sx - bodyW * 0.5, torsoTop, bodyW, torsoH);
@@ -435,15 +435,15 @@
 
             ctx.beginPath();
             ctx.arc(headP.sx, headP.sy, headR, 0, Math.PI * 2);
-            ctx.fillStyle = enemySpec.hp <= 0 ? "#64748B" : "#F59E0B";
+            ctx.fillStyle = enemySpec.hp <= 0 ? "#64748B" : "#FBBF24";
             ctx.fill();
             ctx.stroke();
 
             if (enemySpec.hp > 0) {
               const hpW = Math.max(22, bodyW * 1.1);
-              ctx.fillStyle = "rgba(11,14,20,0.85)";
+              ctx.fillStyle = "rgba(7,9,13,0.85)";
               ctx.fillRect(headP.sx - hpW * 0.5, headP.sy - headR - 10, hpW, 4);
-              ctx.fillStyle = "#EF4444";
+              ctx.fillStyle = "#F0625A";
               ctx.fillRect(headP.sx - hpW * 0.5, headP.sy - headR - 10, hpW * Math.max(0, Math.min(1, enemySpec.hp / 100)), 4);
             }
             ctx.restore();
@@ -472,11 +472,11 @@
     const audioOn = typeof isSprayAudioEnabled === "function" ? isSprayAudioEnabled() : true;
     const cfg = getMouseCfg(st);
     const patterns = [
-      ["random", "Random Peek"],
-      ["wide", "Wide Swing"],
-      ["jiggle", "Jiggle Peek"],
-      ["crouch", "Crouch Peek"],
-      ["ferrari", "Ferrari Swing"],
+      ["random", "Random"],
+      ["wide", "Wide swing"],
+      ["jiggle", "Jiggle"],
+      ["crouch", "Crouch"],
+      ["ferrari", "Full speed swing"],
     ];
     const patOptions = patterns.map(([v, l]) =>
       `<option value="${v}"${v === st.duelPattern ? " selected" : ""}>${l}</option>`
@@ -497,38 +497,38 @@
           </label>
         </div>
         <div class="bar-group">
-          <label class="meta-text" title="CS2 mouse sensitivity">Sens
+          <label class="meta-text" title="CS2 mouse sensitivity">Sensitivity
             <input type="number" id="inp-duel-sens" class="spray-sens-input" step="0.05" min="0.05" max="20" value="${Number(cfg.sensitivity).toFixed(2)}" />
           </label>
-          <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}">${audioOn ? "Audio: On" : "Audio: Off"}</button>
-          <button class="btn btn-sm btn-primary" id="btn-duel-reset" type="button">Next Duel</button>
+          <button class="btn btn-sm${audioOn ? " btn-sib-active" : ""}" id="btn-spray-audio" type="button" aria-pressed="${audioOn ? "true" : "false"}">${audioOn ? "Sound on" : "Sound off"}</button>
+          <button class="btn btn-sm" id="btn-duel-reset" type="button">Next duel</button>
         </div>
       </div>
       <div class="practice-arena-grid">
         <div class="practice-stage" id="duel-stage">
           <div class="practice-hud-bar">
-            <span class="practice-stat-pill mono" id="duel-hp-pill">HP 100 | AR 100</span>
-            <span class="practice-stat-pill mono" id="duel-enemy-pill">BOT 100 | AR 100</span>
-            <span class="practice-stat-pill mono" id="duel-vel-pill">0 u/s | ACCURATE</span>
-            <span class="practice-stat-pill mono" id="duel-sight-pill">OCCLUDED</span>
+            <span class="practice-stat-pill mono" id="duel-hp-pill">You: 100 HP</span>
+            <span class="practice-stat-pill mono" id="duel-enemy-pill">Enemy: 100 HP</span>
+            <span class="practice-stat-pill mono" id="duel-vel-pill">0 u/s, accurate</span>
+            <span class="practice-stat-pill mono" id="duel-sight-pill">Hidden</span>
           </div>
           <canvas class="spray-practice-canvas" id="duel-canvas"></canvas>
           <svg class="practice-mini-radar" id="duel-mini-radar" viewBox="0 0 800 520" aria-label="Top-down view of the duel"></svg>
           <div class="spray-practice-overlay" id="duel-lock-overlay">
             <strong>Click to start</strong>
-            <span class="meta-text">Hold left-click to spray and pull down • W/A/S/D move • Shift walk • Ctrl crouch • Esc to leave • R for next duel</span>
+            <span class="meta-text">Move with WASD, walk with Shift, crouch with Ctrl, shoot with the left mouse button. R for the next duel, Esc to stop.</span>
           </div>
         </div>
         <div class="practice-sidebar">
-          <div class="coach-section-head" style="margin:0;padding-bottom:6px;">
-            <strong class="section-title" id="duel-sidebar-title">Peeking Duel</strong>
-            <span class="meta-text mono" id="duel-pat-badge">--</span>
+          <div class="section-head">
+            <h2 id="duel-sidebar-title">This duel</h2>
+            <span class="meta-text mono" id="duel-pat-badge">–</span>
           </div>
           <div class="spray-stat-grid">
-            <div class="spray-stat-box"><span class="spray-stat-k">Outcome</span><span class="spray-stat-v mono" id="duel-stat-outcome">LIVE</span></div>
-            <div class="spray-stat-box"><span class="spray-stat-k">Reaction</span><span class="spray-stat-v mono" id="duel-stat-rx">--</span></div>
-            <div class="spray-stat-box"><span class="spray-stat-k">TTD → TTK</span><span class="spray-stat-v mono" id="duel-stat-ttk">--</span></div>
-            <div class="spray-stat-box"><span class="spray-stat-k">First Shot</span><span class="spray-stat-v mono" id="duel-stat-strafe">--</span></div>
+            <div class="spray-stat-box"><span class="spray-stat-k">Result</span><span class="spray-stat-v mono" id="duel-stat-outcome">Running</span></div>
+            <div class="spray-stat-box"><span class="spray-stat-k">Reaction</span><span class="spray-stat-v mono" id="duel-stat-rx">–</span></div>
+            <div class="spray-stat-box"><span class="spray-stat-k">First hit, kill</span><span class="spray-stat-v mono" id="duel-stat-ttk">–</span></div>
+            <div class="spray-stat-box"><span class="spray-stat-k">First shot</span><span class="spray-stat-v mono" id="duel-stat-strafe">–</span></div>
           </div>
           <div id="duel-rank-eval">${renderRankEvalCardHtml(sim, null, st.duelTier)}</div>
         </div>
@@ -597,7 +597,7 @@
       viewPunchPitch = 0;
       recoilKick = 0;
       accum = 0;
-      if (patBadge) patBadge.textContent = `${session.pattern.toUpperCase()} | ${session.tier.premierLabel}`;
+      if (patBadge) patBadge.textContent = session.tier.premierLabel;
       if (rankEvalEl) rankEvalEl.innerHTML = renderRankEvalCardHtml(sim, null, st.duelTier);
       updateHud();
     };
@@ -609,30 +609,30 @@
       const pct = spec.maxSpeed > 0 ? Math.round((spd / spec.maxSpeed) * 100) : 0;
       const acc = session.player.accurate;
 
-      if (hpPill) hpPill.textContent = `HP ${Math.ceil(session.player.hp)} | AR ${Math.ceil(session.player.armor)}`;
-      if (enemyPill) enemyPill.textContent = `BOT ${Math.ceil(session.bot.hp)} | AR ${Math.ceil(session.bot.armor)}`;
+      if (hpPill) hpPill.textContent = `You: ${Math.ceil(session.player.hp)} HP`;
+      if (enemyPill) enemyPill.textContent = `Enemy: ${Math.ceil(session.bot.hp)} HP`;
       if (velPill) {
-        velPill.textContent = `${spd} u/s (${pct}%) | ${acc ? "ACCURATE" : "MOVING"}`;
-        velPill.style.color = acc ? "var(--ok, #10B981)" : "var(--err, #EF4444)";
+        velPill.textContent = `${spd} u/s (${pct}%), ${acc ? "Accurate" : "Too fast"}`;
+        velPill.style.color = acc ? "var(--good, #10B981)" : "var(--bad, #F0625A)";
       }
       if (sightPill) {
-        if (session.outcome === "win") sightPill.textContent = "WIN";
-        else if (session.outcome === "loss") sightPill.textContent = "LOSS";
-        else if (session.enemyVisible) sightPill.textContent = "SPOTTED";
-        else sightPill.textContent = "OCCLUDED";
+        if (session.outcome === "win") sightPill.textContent = "Won";
+        else if (session.outcome === "loss") sightPill.textContent = "Lost";
+        else if (session.enemyVisible) sightPill.textContent = "Spotted";
+        else sightPill.textContent = "Hidden";
       }
       if (statOutcome) {
-        statOutcome.textContent = session.outcome ? session.outcome.toUpperCase() : "LIVE";
-        statOutcome.style.color = session.outcome === "win" ? "var(--ok, #10B981)" : session.outcome === "loss" ? "var(--err, #EF4444)" : "";
+        statOutcome.textContent = session.outcome === "win" ? "Won" : session.outcome === "loss" ? "Lost" : "Running";
+        statOutcome.style.color = session.outcome === "win" ? "var(--good, #10B981)" : session.outcome === "loss" ? "var(--bad, #F0625A)" : "";
       }
-      if (statRx) statRx.textContent = session.playerReactionMs != null ? `${session.playerReactionMs}ms` : "--";
+      if (statRx) statRx.textContent = session.playerReactionMs != null ? `${session.playerReactionMs}ms` : "–";
       if (statTtk) {
-        const ttd = session.playerTtdMs != null ? `${session.playerTtdMs}` : "--";
-        const ttk = session.playerTtkMs != null ? `${session.playerTtkMs}ms` : "--";
-        statTtk.textContent = session.playerTtdMs != null || session.playerTtkMs != null ? `${ttd} → ${ttk}` : "--";
+        const ttd = session.playerTtdMs != null ? `${session.playerTtdMs}` : "–";
+        const ttk = session.playerTtkMs != null ? `${session.playerTtkMs}ms` : "–";
+        statTtk.textContent = session.playerTtdMs != null || session.playerTtkMs != null ? `${ttd}, ${ttk}` : "–";
       }
       if (statStrafe) {
-        if (session.counterStrafeOnFirstShot === null) statStrafe.textContent = "--";
+        if (session.counterStrafeOnFirstShot === null) statStrafe.textContent = "–";
         else statStrafe.textContent = session.counterStrafeOnFirstShot ? "STOPPED" : `MOVING (${Math.round(session.firstShotSpeedPct || 0)}%)`;
       }
 
@@ -654,7 +654,7 @@
 
       if (radarSvg) {
         const wallsHtml = session.walls.map((b) =>
-          `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#1E2634" stroke="rgba(245,158,11,0.45)" stroke-width="2"/>`
+          `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#1E2634" stroke="rgba(251,191,36,0.45)" stroke-width="2"/>`
         ).join("");
         const p = session.player;
         const yawRad = (p.aimYawDeg * Math.PI) / 180;
@@ -662,17 +662,17 @@
         const fy = p.y + Math.sin(yawRad) * 68;
         const showBot = session.enemyVisible || session.outcome !== null;
         const botHtml = showBot
-          ? `<circle cx="${session.bot.x.toFixed(1)}" cy="${session.bot.y.toFixed(1)}" r="15" fill="#EF4444" stroke="#F8FAFC" stroke-width="2"/>`
+          ? `<circle cx="${session.bot.x.toFixed(1)}" cy="${session.bot.y.toFixed(1)}" r="15" fill="#F0625A" stroke="#F8FAFC" stroke-width="2"/>`
           : "";
         const losHtml = session.outcome !== null
-          ? `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${session.bot.x.toFixed(1)}" y2="${session.bot.y.toFixed(1)}" stroke="rgba(245,158,11,0.75)" stroke-width="2" stroke-dasharray="6 5"/>`
+          ? `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${session.bot.x.toFixed(1)}" y2="${session.bot.y.toFixed(1)}" stroke="rgba(251,191,36,0.75)" stroke-width="2" stroke-dasharray="6 5"/>`
           : "";
         radarSvg.innerHTML = `
-          <rect x="0" y="0" width="800" height="520" fill="#0B0E14"/>
+          <rect x="0" y="0" width="800" height="520" fill="#07090D"/>
           ${wallsHtml}
           ${losHtml}
-          <line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#38BDF8" stroke-width="3"/>
-          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="14" fill="#38BDF8" stroke="#0B0E14" stroke-width="2"/>
+          <line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#67C1F5" stroke-width="3"/>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="14" fill="#67C1F5" stroke="#07090D" stroke-width="2"/>
           ${botHtml}`;
       }
     };
@@ -699,7 +699,7 @@
         ctx.fillRect(0, 0, w, h);
       }
       if (hitMarkerMs > 0) {
-        ctx.strokeStyle = hitMarkerHead ? "#38BDF8" : "#10B981";
+        ctx.strokeStyle = hitMarkerHead ? "#67C1F5" : "#10B981";
         ctx.lineWidth = 2;
         const cx = w * 0.5;
         const cy = h * 0.5;

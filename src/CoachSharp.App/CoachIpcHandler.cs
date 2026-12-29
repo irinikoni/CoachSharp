@@ -34,11 +34,12 @@ internal sealed class CoachIpcHandler
     private readonly Action? _invalidateTipCache;
     private readonly Action<string> _setOverlayCorner;
     private readonly Action _reapplyGsi;
-    private readonly Action<int, int>? _onScanProgress;
     private readonly Func<List<CoachLiveRoundDto>>? _getLiveRounds;
     private readonly Func<(string Status, string Text)>? _getHotkeyState;
     private readonly Func<OverlayDisplaySnapshot>? _getDisplayInfo;
     private readonly LocalDemoWatcherService _watcher;
+    private readonly Func<string, string?>? _pickFolder;
+    private readonly Action? _settingsApplied;
     private int _scanBusy;
 
     internal CoachIpcHandler(
@@ -50,7 +51,6 @@ internal sealed class CoachIpcHandler
         Action hideOverlay,
         Action<string> setOverlayCorner,
         Action reapplyGsi,
-        Action<int, int>? onScanProgress = null,
         Func<List<CoachLiveRoundDto>>? getLiveRounds = null,
         Func<(string Status, string Text)>? getHotkeyState = null,
         Action? hideFreezetimeTip = null,
@@ -58,7 +58,9 @@ internal sealed class CoachIpcHandler
         Action<GsiBuyPhaseAdvice>? showBuyOverlay = null,
         Action<GsiPostDeathSummary>? showDeathOverlay = null,
         Func<OverlayDisplaySnapshot>? getDisplayInfo = null,
-        Action? onFreezetimeTipToggled = null)
+        Action? onFreezetimeTipToggled = null,
+        Func<string, string?>? pickFolder = null,
+        Action? settingsApplied = null)
     {
         _ledger = ledger;
         _settings = settings;
@@ -70,7 +72,8 @@ internal sealed class CoachIpcHandler
         _hideOverlay = hideOverlay;
         _setOverlayCorner = setOverlayCorner;
         _reapplyGsi = reapplyGsi;
-        _onScanProgress = onScanProgress;
+        _pickFolder = pickFolder;
+        _settingsApplied = settingsApplied;
         _getLiveRounds = getLiveRounds;
         _getHotkeyState = getHotkeyState;
         _hideFreezetimeTip = hideFreezetimeTip;
@@ -157,7 +160,17 @@ internal sealed class CoachIpcHandler
                 return BuildOverlayState();
 
             case "coach.archive.scan":
-                return await ScanSharedArchiveAsync().ConfigureAwait(false);
+                return await ScanSharedArchiveAsync(args.ValueKind == JsonValueKind.Object && args.TryGetProperty("all", out var allEl) && allEl.ValueKind == JsonValueKind.True).ConfigureAwait(false);
+
+            case "coach.setup.state":
+                return await BuildSetupStateAsync().ConfigureAwait(false);
+
+            case "coach.settings.save":
+                ApplySettings(args);
+                return await BuildSetupStateAsync().ConfigureAwait(false);
+
+            case "coach.dialog.folder":
+                return PickFolder(args);
 
             case "coach.autoimport.toggle":
                 if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("enabled", out var aiEl))
@@ -180,16 +193,14 @@ internal sealed class CoachIpcHandler
             case "open_url":
             {
                 var url = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("url", out var uEl) ? uEl.GetString() : null;
-                if (!string.IsNullOrWhiteSpace(url) &&
-                    (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
-                {
-                    Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-                }
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "steam"))
+                    throw new ArgumentException("Only https and steam links can be opened.");
+                Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
                 return new JsonObject { ["ok"] = true };
             }
 
             default:
-                return new JsonObject { ["ok"] = true };
+                throw new InvalidOperationException($"Unknown request: {method}");
         }
     }
 
@@ -273,7 +284,7 @@ internal sealed class CoachIpcHandler
         if (fromUnix > toUnix) (fromUnix, toUnix) = (toUnix, fromUnix);
 
         var allForPlayer = targetSid > 0
-            ? _ledger.ListPlayerMatchStats(targetSid, mapFilter: null, limit: MatchLedgerStore.MaxCoachMatches, fromUnix, toUnix)
+            ? MatchCopies.Drop(_ledger.ListPlayerMatchStats(targetSid, mapFilter: null, limit: MatchLedgerStore.MaxCoachMatches, fromUnix, toUnix))
             : [];
         var filtered = mapFilter != null
             ? allForPlayer.Where(m => string.Equals(m.Map, mapFilter, StringComparison.OrdinalIgnoreCase)).Take(limit).ToList()
@@ -322,6 +333,7 @@ internal sealed class CoachIpcHandler
             ["limit"] = limit,
             ["from"] = fromUnix,
             ["to"] = toUnix,
+            ["reread_count"] = CountWorthRereading(allForPlayer),
             ["range_total"] = mapFilter != null
                 ? allForPlayer.Count(m => string.Equals(m.Map, mapFilter, StringComparison.OrdinalIgnoreCase))
                 : allForPlayer.Count,
@@ -362,7 +374,7 @@ internal sealed class CoachIpcHandler
         if (row == null) return null;
 
         var report = CoachingEngine.BuildReport([row]);
-        var baselineRows = rows.Where(r => !string.Equals(r.MatchId, row.MatchId, StringComparison.OrdinalIgnoreCase)).Take(25).ToList();
+        var baselineRows = MatchCopies.Drop(rows.Where(r => r != row && !MatchCopies.Same(r, row)).ToList()).Take(25).ToList();
         var baselineReport = baselineRows.Count > 0 ? CoachingEngine.BuildReport(baselineRows) : null;
         var role = MatchRoleClassifier.Classify(row, report);
         var deltas = MatchRoleClassifier.BuildBaselineDeltas(report, baselineReport);
@@ -385,6 +397,7 @@ internal sealed class CoachIpcHandler
             ["demo_found"] = FindDemoPathForMatch(row.MatchId) != null,
             ["role"] = JsonSerializer.SerializeToNode(role, CoreJsonContext.Default.MatchRoleBadge),
             ["baseline_deltas"] = JsonSerializer.SerializeToNode(deltas, CoreJsonContext.Default.ListMatchMetricDelta),
+            ["round_log"] = new JsonArray(row.RoundLog.Select(r => (JsonNode)new JsonObject { ["r"] = r.Round, ["w"] = r.Won, ["s"] = r.Side }).ToArray()),
             ["half_split"] = JsonSerializer.SerializeToNode(halfSplit, CoreJsonContext.Default.MatchHalfSplit),
             ["utility_belt"] = JsonSerializer.SerializeToNode(belt, CoreJsonContext.Default.UtilityBeltAudit),
             ["aim_review"] = AimReview.Build(row.AimFights) is { } aim
@@ -552,123 +565,137 @@ internal sealed class CoachIpcHandler
         catch { }
     }
 
-    private string? FindDemoPathForMatch(string? matchId)
+    /// <summary>Every folder a demo can be in: ClipSharp's archive, CoachSharp's backups and CS2's own downloads.</summary>
+    /// <summary>Matches that miss round 1 and whose demo is still here, so reading it again fixes them.</summary>
+    private int CountWorthRereading(List<PlayerMatchStats> rows)
     {
-        if (string.IsNullOrWhiteSpace(matchId)) return null;
-        var clipperSettings = LoadSharedClipperSettings();
-        var csgoDir = FindLiveCsgoDir();
-        var dirs = new List<string>();
-        if (!string.IsNullOrWhiteSpace(clipperSettings?.ArchiveRoot))
-        {
-            var archDemos = Path.Combine(clipperSettings.ArchiveRoot, "demos");
-            if (Directory.Exists(archDemos)) dirs.Add(archDemos);
-            else if (Directory.Exists(clipperSettings.ArchiveRoot)) dirs.Add(clipperSettings.ArchiveRoot);
-        }
-        else if (!string.IsNullOrEmpty(csgoDir))
-        {
-            var volRoot = Path.GetPathRoot(Path.GetFullPath(csgoDir));
-            if (!string.IsNullOrEmpty(volRoot))
-            {
-                var defArchDemos = Path.Combine(volRoot, "ClipSharp_Archive", "demos");
-                if (Directory.Exists(defArchDemos)) dirs.Add(defArchDemos);
-            }
-        }
-        var backupDir = CoachPaths.GetBackupDemosDir(_settings);
-        if (Directory.Exists(backupDir)) dirs.Add(backupDir);
-        if (!string.IsNullOrEmpty(csgoDir))
-        {
-            var replays = Path.Combine(csgoDir, "replays");
-            if (Directory.Exists(replays)) dirs.Add(replays);
-        }
-
-        foreach (var dir in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            try
-            {
-                foreach (var f in Directory.EnumerateFiles(dir, "*.dem", SearchOption.AllDirectories))
-                {
-                    var stem = Path.GetFileNameWithoutExtension(f);
-                    if (string.Equals(stem, matchId, StringComparison.OrdinalIgnoreCase) ||
-                        stem.Contains(matchId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return f;
-                    }
-                }
-            }
-            catch { }
-        }
-        return null;
+        var old = rows.Where(r => r.RoundLog.Count == 0 || MatchCopies.MissesFirstRound(r)).Select(r => r.MatchId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return old.Count == 0
+            ? 0
+            : DemoImportPlanner.ListFiles(GetDemoDirs(FindLiveCsgoDir())).Count(f => old.Contains(DemoAnalyzer.ExtractMatchId(f.Path)));
     }
 
-    private async Task<JsonNode?> ScanSharedArchiveAsync()
+    private List<string> GetDemoDirs(string? csgoDir)
+    {
+        var dirs = new List<string>();
+        var archive = LoadSharedClipperSettings()?.ArchiveRoot;
+        if (string.IsNullOrWhiteSpace(archive) && !string.IsNullOrEmpty(csgoDir) && Path.GetPathRoot(Path.GetFullPath(csgoDir)) is { Length: > 0 } root)
+            archive = Path.Combine(root, "ClipSharp_Archive");
+        if (!string.IsNullOrWhiteSpace(archive)) dirs.Add(Path.Combine(archive, "demos"));
+        dirs.Add(CoachPaths.GetBackupDemosDir(_settings));
+        if (!string.IsNullOrEmpty(csgoDir)) dirs.Add(Path.Combine(csgoDir, "replays"));
+        return dirs.Where(Directory.Exists).ToList();
+    }
+
+    private string? FindDemoPathForMatch(string? matchId) =>
+        string.IsNullOrWhiteSpace(matchId)
+            ? null
+            : DemoImportPlanner.ListFiles(GetDemoDirs(FindLiveCsgoDir()))
+                .Select(f => f.Path)
+                .FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Contains(matchId, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<JsonNode?> ScanSharedArchiveAsync(bool all)
     {
         if (Interlocked.CompareExchange(ref _scanBusy, 1, 0) != 0)
-            return JsonSerializer.SerializeToNode(new CoachScanResultDto(false, 0, 0, 0, "", "A scan is already running."), CoachJsonContext.Default.CoachScanResultDto);
-
+            return ScanResult(false, new DemoImportResult(0, 0, 0), "Your demos are already being read.");
         try
         {
-            var clipperSettings = LoadSharedClipperSettings();
             var csgoDir = FindLiveCsgoDir();
-            var demoDirs = new List<string>();
-            if (!string.IsNullOrWhiteSpace(clipperSettings?.ArchiveRoot))
-            {
-                var archDemos = Path.Combine(clipperSettings.ArchiveRoot, "demos");
-                if (Directory.Exists(archDemos)) demoDirs.Add(archDemos);
-                else if (Directory.Exists(clipperSettings.ArchiveRoot)) demoDirs.Add(clipperSettings.ArchiveRoot);
-            }
-            else if (!string.IsNullOrEmpty(csgoDir))
-            {
-                var volRoot = Path.GetPathRoot(Path.GetFullPath(csgoDir));
-                if (!string.IsNullOrEmpty(volRoot))
-                {
-                    var defArchDemos = Path.Combine(volRoot, "ClipSharp_Archive", "demos");
-                    if (Directory.Exists(defArchDemos)) demoDirs.Add(defArchDemos);
-                }
-            }
-            var backupDir = CoachPaths.GetBackupDemosDir(_settings);
-            if (Directory.Exists(backupDir)) demoDirs.Add(backupDir);
-            if (!string.IsNullOrEmpty(csgoDir))
-            {
-                var replays = Path.Combine(csgoDir, "replays");
-                if (Directory.Exists(replays)) demoDirs.Add(replays);
-            }
+            var files = DemoImportPlanner.ListFiles(GetDemoDirs(csgoDir));
+            if (files.Count == 0)
+                return ScanResult(false, new DemoImportResult(0, 0, 0), csgoDir == null
+                    ? "Couldn't find CS2. Pick its folder in Settings."
+                    : "No demos found. Download a match in CS2 under Watch, Your Matches, then try again.");
 
-            var files = demoDirs
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .SelectMany(d => Directory.EnumerateFiles(d, "*.dem", SearchOption.AllDirectories))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            var analyzer = new DemoAnalyzer();
-            int scanned = 0, skipped = 0, failed = 0, done = 0;
-            _onScanProgress?.Invoke(0, files.Count);
-            foreach (var file in files)
-            {
-                try
-                {
-                    var match = await analyzer.ParseAsync(file).ConfigureAwait(false);
-                    if (match.PlayerStats is { Count: > 0 })
-                    {
-                        _ledger.UpsertPlayerMatchStats(match.PlayerStats);
-                        _invalidateTipCache?.Invoke();
-                        scanned++;
-                    }
-                    else skipped++;
-                }
-                catch { failed++; }
-                done++;
-                _onScanProgress?.Invoke(done, files.Count);
-            }
-
-            var label = demoDirs.Count > 0 ? demoDirs[0] : "no archive folder configured";
-            var msg = $"Scanned {scanned} demo{(scanned == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)" : "") + ".";
-            return JsonSerializer.SerializeToNode(new CoachScanResultDto(true, scanned, skipped, failed, label, msg), CoachJsonContext.Default.CoachScanResultDto);
+            var r = await _watcher.ImportAsync(files, all).ConfigureAwait(false);
+            _invalidateTipCache?.Invoke();
+            var msg = r.Added > 0 ? $"{(all ? "Read" : "Added")} {r.Added} match{(r.Added == 1 ? "" : "es")}." : "You're up to date. No new matches.";
+            if (r.Failed > 0) msg += $" {r.Failed} demo{(r.Failed == 1 ? "" : "s")} couldn't be read.";
+            return ScanResult(true, r, msg);
         }
         finally
         {
-            MemoryTrim.Run();
             Interlocked.Exchange(ref _scanBusy, 0);
         }
+    }
+
+    private static JsonNode? ScanResult(bool ok, DemoImportResult r, string message) =>
+        JsonSerializer.SerializeToNode(new CoachScanResultDto(ok, r.Added, r.WithoutStats, r.Failed, message), CoachJsonContext.Default.CoachScanResultDto);
+
+    /// <summary>What the first-run screen and Settings show: what was found, what works and the current choices.</summary>
+    private async Task<JsonObject> BuildSetupStateAsync()
+    {
+        var steamPath = SteamEnvironment.FindSteamPath();
+        var csgoDir = FindLiveCsgoDir();
+        var demos = DemoImportPlanner.ListFiles(GetDemoDirs(csgoDir));
+        var backupDir = CoachPaths.GetBackupDemosDir(_settings);
+        var clipper = ClipperPresenceDetector.Detect();
+        bool cfgInstalled = csgoDir != null && File.Exists(Cs2GsiListener.GetConfigPath(csgoDir, Cs2GsiListener.CoachConfigFileName));
+        var gsi = _gsi.GetStatus(cfgInstalled);
+        return new JsonObject
+        {
+            ["version"] = typeof(CoachIpcHandler).Assembly.GetName().Version?.ToString(3),
+            ["steam_found"] = steamPath != null,
+            ["account"] = SteamEnvironment.DetectSteamAccounts(steamPath).FirstOrDefault()?.PersonaName,
+            ["csgo_dir"] = csgoDir,
+            ["csgo_auto"] = string.IsNullOrWhiteSpace(_settings.CsgoDirOverride),
+            ["gsi_ready"] = gsi.Running && gsi.ConfigInstalled,
+            ["gsi_error"] = gsi.Error,
+            ["cs2_running"] = SteamEnvironment.IsCs2Running(),
+            ["demo_count"] = demos.Select(d => DemoAnalyzer.ExtractMatchId(d.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            ["new_count"] = await _watcher.CountPendingAsync(demos).ConfigureAwait(false),
+            ["clipper_running"] = clipper.Running,
+            ["clipper_installed"] = clipper.Detected,
+            ["backup_dir"] = backupDir,
+            ["backup_bytes"] = demos.Where(d => d.Path.StartsWith(backupDir, StringComparison.OrdinalIgnoreCase)).Sum(d => d.Size),
+            ["settings"] = new JsonObject
+            {
+                ["overlay_enabled"] = _settings.OverlayEnabled,
+                ["overlay_corner"] = _settings.OverlayCorner,
+                ["overlay_hotkey"] = _settings.OverlayHotkey,
+                ["freezetime_tip_enabled"] = _settings.FreezetimeTipEnabled,
+                ["gsi_enabled"] = _settings.GsiEnabled,
+                ["auto_import_enabled"] = _settings.AutoImportEnabled,
+                ["backup_demos_enabled"] = _settings.BackupDemosEnabled,
+                ["csgo_dir_override"] = _settings.CsgoDirOverride,
+                ["launch_on_boot"] = _settings.LaunchOnBoot,
+            },
+        };
+    }
+
+    /// <summary>Checks the whole change first, so a bad value changes nothing.</summary>
+    private void ApplySettings(JsonElement args)
+    {
+        if (args.ValueKind != JsonValueKind.Object) throw new ArgumentException("Nothing to save.");
+        bool? Flag(string name) => args.TryGetProperty(name, out var el) && el.ValueKind is JsonValueKind.True or JsonValueKind.False ? el.GetBoolean() : null;
+        string? Text(string name) => args.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString()!.Trim() : null;
+
+        var hotkey = Text("overlay_hotkey");
+        if (hotkey is { Length: > 0 } && !HotkeyParser.TryParse(hotkey, out _, out _))
+            throw new ArgumentException($"\"{hotkey}\" isn't a shortcut. Try something like Ctrl+Alt+O.");
+        var folder = Text("csgo_dir_override");
+        if (folder is { Length: > 0 })
+            folder = PathSafety.ResolveCs2CsgoDir(folder) ?? throw new ArgumentException("CS2 isn't in that folder. Pick \"Counter-Strike Global Offensive\".");
+
+        var oldFolder = _settings.CsgoDirOverride;
+        var oldGsi = _settings.GsiEnabled;
+        _settings.OverlayHotkey = hotkey ?? _settings.OverlayHotkey;
+        _settings.CsgoDirOverride = folder ?? _settings.CsgoDirOverride;
+        _settings.GsiEnabled = Flag("gsi_enabled") ?? _settings.GsiEnabled;
+        _settings.AutoImportEnabled = Flag("auto_import_enabled") ?? _settings.AutoImportEnabled;
+        _settings.BackupDemosEnabled = Flag("backup_demos_enabled") ?? _settings.BackupDemosEnabled;
+        _settings.LaunchOnBoot = Flag("launch_on_boot") ?? _settings.LaunchOnBoot;
+        CoachPaths.SaveSettings(_settings);
+
+        if (oldFolder != _settings.CsgoDirOverride || oldGsi != _settings.GsiEnabled) _reapplyGsi();
+        _settingsApplied?.Invoke();
+        _watcher.TriggerNow();
+    }
+
+    private JsonObject PickFolder(JsonElement args)
+    {
+        if (_pickFolder == null) throw new NotSupportedException("Type the folder instead.");
+        return new JsonObject { ["result"] = _pickFolder("Pick the \"Counter-Strike Global Offensive\" folder") };
     }
 
     internal static AppSettings? LoadSharedClipperSettings()
@@ -688,7 +715,7 @@ internal sealed class CoachIpcHandler
         {
             var steamPath = SteamEnvironment.FindSteamPath();
             var cs = LoadSharedClipperSettings();
-            return SteamEnvironment.FindCsgoDir(steamPath, cs?.CsgoDirOverride);
+            return SteamEnvironment.FindCsgoDir(steamPath, CoachPaths.CsgoDirOverride is { Length: > 0 } own ? own : cs?.CsgoDirOverride);
         }
         catch { return null; }
     }

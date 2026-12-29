@@ -1,7 +1,7 @@
 const COACH_METRIC_DOCS = {
   score: {
     title: "Score (CoachSharp rating)",
-    scale: "~1.00 avg · 1.20+ strong",
+    scale: "~1.00 avg, 1.20+ strong",
     def: "CoachSharp's own rating, worked out from your demos. It uses KAST, ADR, kills and deaths per round, and how much you swung rounds (opening duels, trades, clutches, flash assists), so those count for more than late exit kills.",
     formula: "0.0073×KAST + 0.3591×KPR − 0.5329×DPR + 0.2372×SwingImpact + 0.0032×ADR + 0.1587",
     tips: [
@@ -12,12 +12,11 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.rating,
     fmt: (v) => v.toFixed(2),
     classify: (v) => v >= 1.15 ? "ok" : v < 0.85 ? "err" : "",
-    color: "#F59E0B",
     invert: false,
   },
   adr: {
     title: "ADR (average damage per round)",
-    scale: "75–85 solid · 95+ strong",
+    scale: "75–85 solid, 95+ strong",
     def: "Damage to enemies from guns, HEs and molotovs, divided by rounds. It counts even when a teammate gets the kill.",
     tips: [
       "Throw HEs and molotovs at common spots for early damage.",
@@ -26,12 +25,11 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.adr,
     fmt: (v) => v.toFixed(1),
     classify: (v) => v >= 90 ? "ok" : v < 65 ? "err" : "",
-    color: "#e0922f",
     invert: false,
   },
   kd: {
     title: "K/D Ratio",
-    scale: "1.00 even · 1.20+ positive",
+    scale: "1.00 even, 1.20+ positive",
     def: "Kills divided by deaths in the matches shown. Read it with KAST and ADR, because eco kills and baiting can inflate it.",
     tips: [
       "On CT side, back off after your first kill.",
@@ -40,12 +38,11 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.deaths > 0 ? t.kills / t.deaths : t.kills,
     fmt: (v) => v.toFixed(2),
     classify: (v) => v >= 1.15 ? "ok" : v < 0.85 ? "err" : "",
-    color: "#6aa9e8",
     invert: false,
   },
   kast: {
     title: "KAST %",
-    scale: "68–72% avg · 75%+ strong",
+    scale: "68–72% avg, 75%+ strong",
     def: "Rounds where you got a kill or assist, survived, or were traded within 5 seconds.",
     tips: [
       "Stay close enough to be traded when you take map control.",
@@ -54,7 +51,6 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.kast_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
     classify: (v) => v >= 74 ? "ok" : v < 60 ? "err" : "",
-    color: "#10B981",
     invert: false,
   },
   hs: {
@@ -68,7 +64,6 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.hs_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
     classify: (v) => v >= 48 ? "ok" : v < 28 ? "err" : "",
-    color: "#6aa9e8",
     invert: false,
   },
   strafe: {
@@ -82,12 +77,11 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.counter_strafe_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
     classify: (v) => v >= 78 ? "ok" : v < 65 ? "err" : "",
-    color: "#6ec884",
     invert: false,
   },
   ttd: {
     title: "Time to damage (TTD)",
-    scale: "Lower is better · aim for 520 ms or less",
+    scale: "Lower is better, aim for 520 ms or less",
     def: "Time from first seeing an enemy to your first hit on them. Shots fired while flashed don't count, and neither do waits over 850 ms on an enemy who hadn't seen you.",
     tips: [
       "Hold a little wider off corners so you click instead of flick.",
@@ -96,26 +90,24 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.ttd_ms,
     fmt: (v) => `${Math.round(v)}ms`,
     classify: (v) => v <= 420 ? "ok" : v >= 600 ? "err" : "",
-    color: "#f09595",
     invert: true,
   },
   preaim: {
     title: "Pre-aim error (°)",
-    scale: "Lower is better · under 6° is strong",
+    scale: "Lower is better, under 6° is strong",
     def: "How far your crosshair was from the enemy's head when you could first see them. Enemies behind walls don't count.",
     tips: [
       "Keep your crosshair at head height as you clear each angle. Prefire maps help.",
-      "If Hit areas says you aim low or high, practice on teammates' head height.",
+      "If the Aim page says you aim low or high, practice on teammates' head height.",
     ],
     getVal: (t) => t.crosshair_err_deg,
     fmt: (v) => `${v.toFixed(1)}°`,
     classify: (v) => v <= 6 ? "ok" : v >= 12 ? "err" : "",
-    color: "#f09595",
     invert: true,
   },
   aim: {
     title: "Aim score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "How well you start a fight: headshots, accuracy on bullets 1 to 3, pre-aim and time to damage. Spam through smoke isn't counted.",
     formula: "RoleHS%×0.78 + BurstAcc%×1.25 + clamp((14−PreAim°)×2.2, −16..21) + clamp((600−TTD)/18, −16..17)",
     tips: [
@@ -125,13 +117,12 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.accuracy_pct,
     fmt: (v) => `${v.toFixed(1)}% acc`,
     classify: (v) => v >= 24 ? "ok" : v < 15 ? "err" : "",
-    color: "#10B981",
     invert: false,
     matchLabel: "Recent accuracy",
   },
   movement: {
     title: "Movement score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "Mostly your counter-strafing. You lose points for crouching on your first bullets too often and for dying with your knife out.",
     formula: "curve(CounterStrafe%) − CrouchCommitPenalty − KnifeOutPenalty",
     tips: [
@@ -141,29 +132,27 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.counter_strafe_pct,
     fmt: (v) => `${v.toFixed(0)}%`,
     classify: (v) => v >= 78 ? "ok" : v < 65 ? "err" : "",
-    color: "#6ec884",
     invert: false,
     matchLabel: "Recent counter-strafing",
   },
   spray: {
     title: "Spray score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "Accuracy from bullet 4 on, and how often you finish a fight after landing the first hit. Spam through smoke isn't counted.",
     formula: "clamp(SprayAcc%×2.85 + BurstAcc%×0.45 + FirstHitConvBonus, 0..100)",
     tips: [
-      "The Spray tab shows where your pull-down differs from the ideal, bullet by bullet.",
+      "The Aim page shows where your pull-down differs from the ideal, bullet by bullet.",
       "If you hit first and still lose, start pulling down sooner.",
     ],
     getVal: (t) => t.spray_acc_pct,
     fmt: (v) => `${v.toFixed(1)}%`,
     classify: (v) => v >= 25 ? "ok" : v < 15 ? "err" : "",
-    color: "#F59E0B",
     invert: false,
     matchLabel: "Recent spray accuracy",
   },
   utility: {
     title: "Utility score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "Counted per 24 rounds, so short and long games compare fairly. Blinding enemies, grenade damage, smokes and flash assists add points. Blinding teammates and dying with grenades take them away.",
     formula: "32 + Blind24×1.55 + Dmg24×0.22 + Smokes24×0.85 + FlashAst24×3.8 + Eff − TeamBlind24×4.2 − Unused/D×7.5",
     tips: [
@@ -173,13 +162,12 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.util_dmg || 0,
     fmt: (v) => `${Math.round(v)} dmg`,
     classify: (v) => v >= 70 ? "ok" : v < 25 ? "err" : "",
-    color: "#F59E0B",
     invert: false,
     matchLabel: "Recent utility damage",
   },
   opening: {
     title: "Opening score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "Your first fights of each round. 65 is average. Taking more of them and entering on T side raise it.",
     formula: "65 + (SmoothedWR% − 50)×1.35 + InvolvementBonus + TEntryBonus",
     tips: [
@@ -192,13 +180,12 @@ const COACH_METRIC_DOCS = {
     },
     fmt: (v) => `${v.toFixed(0)}% WR`,
     classify: (v) => v >= 55 ? "ok" : v < 40 ? "err" : "",
-    color: "#38BDF8",
     invert: false,
     matchLabel: "Recent opening duels won",
   },
   teamplay: {
     title: "Teamplay score (0–100)",
-    scale: "80+ is strong · under 40 needs work",
+    scale: "80+ is strong, under 40 needs work",
     def: "KAST, trade kills and flash assists, minus deaths nobody could trade. Dying as the last player alive doesn't count against you.",
     formula: "KAST%×0.98 + TradeKills24×3.0 + FlashAst24×1.8 − max(0, UntradedTradeable% − 58)×0.55",
     tips: [
@@ -208,92 +195,10 @@ const COACH_METRIC_DOCS = {
     getVal: (t) => t.kast_pct,
     fmt: (v) => `${v.toFixed(0)}% KAST`,
     classify: (v) => v >= 74 ? "ok" : v < 60 ? "err" : "",
-    color: "#38BDF8",
     invert: false,
     matchLabel: "Recent KAST",
   },
 };
-
-function renderCoachMetricDetail() {
-  const el = $("coach-metric-detail");
-  const key = state.coachActiveMetric;
-  const r = state.coachData?.report;
-  if (!el) return;
-  if (!key || !r || !COACH_METRIC_DOCS[key]) {
-    el.classList.add("hidden");
-    el.innerHTML = "";
-    return;
-  }
-  const doc = COACH_METRIC_DOCS[key];
-  const card = (r.cards || []).find((c) => c.id === key);
-  const valMap = {
-    score: r.local_score.toFixed(2),
-    adr: r.adr.toFixed(1),
-    kd: r.kd.toFixed(2),
-    kast: `${r.kast_pct.toFixed(0)}%`,
-    hs: `${r.hs_pct.toFixed(0)}%`,
-    strafe: `${r.counter_strafe_pct.toFixed(0)}%`,
-    ttd: r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—",
-    preaim: r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—",
-  };
-  const curVal = card ? `${card.score}/100` : (valMap[key] || "—");
-  const tr = r.trends || [];
-  let rightHtml = "";
-  if (doc.noTrendNote) {
-    rightHtml = `<div class="cmd-tips-label">Over time</div><div class="cmd-note">${esc(doc.noTrendNote(r))}</div>`;
-  } else if (doc.getVal) {
-    const recent = tr.slice(-10).reverse();
-    const chips = recent.map((t) => {
-      const v = doc.getVal(t);
-      const cls = v != null && Number.isFinite(v) && doc.classify ? doc.classify(v) : "";
-      const vTxt = v != null && Number.isFinite(v) ? doc.fmt(v) : "—";
-      return `<div class="cmd-match-chip ${cls}" data-open-match="${esc(t.match_id)}" title="${esc(`${t.map} · ${fmtShortMatchDate(t.played_at_utc)} · ${t.won ? "W" : "L"} (${t.kills}/${t.deaths}/${t.assists}). Click to open`)}">
-        <div class="cmd-match-top"><span>${esc(t.map)}</span><span class="${t.won ? "coach-won" : "coach-lost"}">${t.won ? "W" : "L"}</span></div>
-        <div class="cmd-match-val">${esc(vTxt)}</div>
-      </div>`;
-    }).join("");
-    const sp = buildSparklinePlot(tr, doc.getVal, doc.fmt, doc.color || "#F59E0B", Boolean(doc.invert), doc.matchLabel || doc.title);
-    rightHtml = `<div class="cmd-matches-head">
-        <span class="cmd-tips-label">${esc(doc.matchLabel || "Recent matches")}</span>
-        <span class="meta-text">Last ${recent.length}</span>
-      </div>
-      ${sp.html}
-      <div class="cmd-match-list">${chips}</div>`;
-  }
-
-  el.innerHTML = `
-    <div class="cmd-head">
-      <div class="cmd-title-group">
-        <span class="cmd-title">${esc(doc.title)}</span>
-        <span class="cmd-val">${esc(curVal)}</span>
-        <span class="cmd-scale">${esc(doc.scale)}</span>
-      </div>
-      <button class="btn btn-sm" id="btn-close-metric-detail" type="button">Close</button>
-    </div>
-    <div class="cmd-body">
-      <div>
-        <div class="cmd-def">${esc(doc.def)}</div>
-        ${doc.formula ? `<div class="cmd-formula">${esc(doc.formula)}</div>` : ""}
-        <div class="cmd-tips-label">How to improve</div>
-        <ul class="cmd-tips">${doc.tips.map((tip) => `<li>${esc(tip)}</li>`).join("")}</ul>
-      </div>
-      <div>${rightHtml}</div>
-    </div>`;
-  el.classList.remove("hidden");
-  $("btn-close-metric-detail")?.addEventListener("click", () => {
-    state.coachActiveMetric = null;
-    syncCoachActiveMetricClasses();
-    hideSparkTooltip();
-    renderCoachMetricDetail();
-  });
-}
-
-function syncCoachActiveMetricClasses() {
-  const active = state.coachActiveMetric;
-  document.querySelectorAll("[data-metric]").forEach((el) => {
-    el.classList.toggle("is-open", el.dataset.metric === active);
-  });
-}
 
 /* Resolve the Coach date-range picker to unix-second bounds in local time (null = open end). */
 function coachRangeBounds() {
@@ -350,191 +255,44 @@ function restoreCoachRange() {
   } catch { /* ignore corrupt state */ }
 }
 
+let _coachSeq = 0;
 async function refreshCoach() {
-  const playerSel = $("sel-coach-player");
-  const mapSel = $("sel-coach-map");
-  const limSel = $("sel-coach-limit");
+  const seq = ++_coachSeq; // a slow answer for older filters must not replace a newer one
   const range = coachRangeBounds();
   try {
     const data = await ipc("coach.overview", {
-      steamid64: playerSel.value || "",
-      map: mapSel.value || "__all__",
-      limit: parseInt(limSel.value || "25", 10),
+      steamid64: $("sel-coach-player").value || "",
+      map: $("sel-coach-map").value || "__all__",
+      limit: parseInt($("sel-coach-limit").value || "25", 10),
       from: range.from,
       to: range.to,
     });
+    if (seq !== _coachSeq) return;
+    // A date filter kept from last time ("Today") must not make the app start empty.
+    const first = state.coachData === null;
+    if (first && !data.report?.match_count && data.players?.length && $("sel-coach-range").value !== "all") {
+      $("sel-coach-range").value = "all";
+      onCoachRangeChange();
+      return;
+    }
     state.coachData = data;
+    state.matchDetail = null; // the open report may have newer numbers now
     renderCoach(data);
-    if (typeof recordBaselineMatches === "function") recordBaselineMatches(data);
+    recordBaselineMatches(data);
   } catch (e) {
-    toast(`Couldn't load your stats: ${e.message}`, 4500, "err");
+    if (seq === _coachSeq) toast(`Couldn't load your stats: ${e.message}`, 4500, "err");
   }
 }
 
 function renderCoach(data) {
-  const playerSel = $("sel-coach-player");
-  const mapSel = $("sel-coach-map");
   const players = data.players || [];
-  playerSel.innerHTML = players.length
-    ? players.map((p) => `<option value="${esc(p.steamid64)}">${esc(p.name)} (${p.matches})${p.is_local ? " ★" : ""}</option>`).join("")
-    : `<option value="">No players</option>`;
+  const playerSel = $("sel-coach-player");
+  playerSel.innerHTML = players.map((p) => `<option value="${esc(p.steamid64)}">${esc(p.name)}${p.is_local ? " (you)" : ""}</option>`).join("");
   if (data.steamid64) playerSel.value = data.steamid64;
-
-  const maps = data.available_maps || [];
-  mapSel.innerHTML = `<option value="__all__">All maps</option>` +
-    maps.map((m) => `<option value="${esc(m.map)}">${esc(m.label)} (${m.matches})</option>`).join("");
-  mapSel.value = data.map_filter || "__all__";
-
-  const r = data.report;
-  if (!r || r.match_count === 0) {
-    $("coach-empty").classList.remove("hidden");
-    $("coach-body").classList.add("hidden");
-    $("coach-meta").textContent = (data.from || data.to) ? "No matches in this date range" : "No scanned matches";
-    return;
-  }
-
-  $("coach-empty").classList.add("hidden");
-  $("coach-body").classList.remove("hidden");
-  const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const span = data.first_played_at && data.last_played_at
-    ? ` · ${fmtDay(data.first_played_at)}${fmtDay(data.first_played_at) === fmtDay(data.last_played_at) ? "" : ` – ${fmtDay(data.last_played_at)}`}`
-    : "";
-  const ofTotal = data.range_total > r.match_count ? ` of ${data.range_total}` : "";
-  $("coach-meta").textContent = `${r.match_count}${ofTotal} match${r.match_count === 1 ? "" : "es"} · ${r.rounds_played} rounds${span}`;
-
-  const kpis = [
-    ["score", "Score", r.local_score.toFixed(2)],
-    ["adr", "ADR", r.adr.toFixed(1)],
-    ["kd", "K/D", r.kd.toFixed(2)],
-    ["kast", "KAST", `${r.kast_pct.toFixed(0)}%`],
-    ["hs", "HS%", `${r.hs_pct.toFixed(0)}%`],
-    ["strafe", "Strafe", `${r.counter_strafe_pct.toFixed(0)}%`],
-    ["ttd", "TTD", r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—"],
-    ["preaim", "Pre-aim", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—"],
-  ];
-  $("coach-kpis").innerHTML = kpis.map(([key, lbl, val]) =>
-    `<div class="coach-kpi${state.coachActiveMetric === key ? " is-open" : ""}" data-metric="${esc(key)}" title="Click for what this means and how to improve"><span class="coach-kpi-label">${esc(lbl)}</span><span class="coach-kpi-val">${esc(val)}</span></div>`).join("");
-
-  $("coach-cards").innerHTML = (r.cards || []).map((c) => {
-    const sevCls = c.score >= 80 ? "sev-ok" : c.score < 40 ? "sev-err" : "sev-mid";
-    const openCls = state.coachActiveMetric === c.id ? " is-open" : "";
-    const deltaHtml = c.delta == null || c.delta === 0 ? "" :
-      `<span class="coach-delta ${c.delta > 0 ? "pos" : "neg"}">${c.delta > 0 ? "+" : ""}${c.delta}</span>`;
-    const pIco = typeof csPillarIcon === "function" ? csPillarIcon(c.id) : "";
-    return `<div class="coach-card ${sevCls}${openCls}" data-metric="${esc(c.id)}" title="Click for how this is scored and how to improve">
-      <div class="coach-card-top"><span class="coach-card-title">${pIco}<span>${esc(c.label)}</span></span><span class="coach-card-score">${c.score}${deltaHtml}</span></div>
-      <div class="coach-card-pri">${esc(c.primary)}</div>
-      <div class="coach-card-sub" title="${esc(c.detail)}">${esc(c.detail)}</div>
-    </div>`;
-  }).join("");
-  _sparkStore.clear();
-  hideSparkTooltip();
-  renderCoachMetricDetail();
-
-  const parsePctRatio = (metric, target) => {
-    const m = /([\d.]+)/.exec(String(metric || ""));
-    const t = /([\d.]+)/.exec(String(target || ""));
-    if (!m || !t) return null;
-    const mv = parseFloat(m[1]), tv = parseFloat(t[1]);
-    if (!Number.isFinite(mv) || !Number.isFinite(tv) || tv <= 0 || mv <= 0) return null;
-    const lowerBetter = /≤|<=/.test(String(target || ""));
-    return Math.max(4, Math.min(100, (lowerBetter ? (tv / mv) : (mv / tv)) * 100));
-  };
-  const sevRank = (s) => s === "critical" ? 0 : s === "warn" ? 1 : 2;
-  const sortedSpots = (r.weak_spots || []).slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
-  $("coach-weak-spots").innerHTML = sortedSpots.map((ws) => {
-    const ratio = parsePctRatio(ws.metric, ws.target);
-    const barHtml = `<div class="coach-target-bar">${ratio != null ? `<span class="coach-target-fill ${esc(ws.severity)}" style="width:${ratio.toFixed(0)}%"></span>` : ""}</div>`;
-    const shortDrillName = (n) => {
-      const s = String(n || "").replace(/\s*\([^)]*\)\s*/g, "").split(/\s+[—–-]\s+/)[0].trim();
-      return s || String(n || "");
-    };
-    const drills = (ws.drills || []).map((d, idx) => idx === 0
-      ? `<a class="coach-drill-btn" href="#" data-open-url="${esc(d.url)}" title="${esc(d.name + " - " + d.focus + " | Console: " + d.console_cmd)}"><span class="drill-play" aria-hidden="true">▸</span><span class="drill-lbl">${esc(shortDrillName(d.name))}</span></a>`
-      : `<a class="coach-drill-sub" href="#" data-open-url="${esc(d.url)}" title="${esc(d.name + " - " + d.focus + " | Console: " + d.console_cmd)}"><span class="drill-play" aria-hidden="true">▸</span><span class="drill-lbl">${esc(shortDrillName(d.name))}</span></a>`).join("");
-    const tLow = String(ws.title || "").toLowerCase();
-    const dIco = typeof csWeaponIcon === "function"
-      ? (tLow.includes("flash") || tLow.includes("team flash") ? csWeaponIcon("flashbang")
-        : tLow.includes("caught") ? csWeaponIcon("knife")
-        : tLow.includes("util") || tLow.includes("nade") || tLow.includes("grenade") ? csWeaponIcon("hegrenade")
-        : tLow.includes("spray") || tLow.includes("reload") || tLow.includes("first hit") ? csWeaponIcon("ak47")
-        : tLow.includes("eco") ? csWeaponIcon("deagle")
-        : tLow.includes("smoke") ? csWeaponIcon("smokegrenade")
-        : tLow.includes("molly") || tLow.includes("molotov") ? csWeaponIcon("molotov")
-        : tLow.includes("headshot") ? (typeof csTagIcon === "function" ? csTagIcon("HS") : "")
-        : tLow.includes("moving") || tLow.includes("strafe") || tLow.includes("crouch") ? (typeof csPillarIcon === "function" ? csPillarIcon("movement") : "")
-        : tLow.includes("untraded") || tLow.includes("trade") || tLow.includes("crossfire") || tLow.includes("man-up") ? (typeof csPillarIcon === "function" ? csPillarIcon("teamplay") : "")
-        : tLow.includes("opening") || tLow.includes("re-peek") || tLow.includes("side") ? (typeof csPillarIcon === "function" ? csPillarIcon("opening") : "")
-        : tLow.includes("pre-aim") || tLow.includes("crosshair") || tLow.includes("time-to-damage") || tLow.includes("ttd") || tLow.includes("fatigue") ? (typeof csPillarIcon === "function" ? csPillarIcon("aim") : "")
-        : "")
-      : "";
-    return `<div class="coach-spot ${esc(ws.severity)}">
-      <div class="coach-spot-main">
-        <div class="coach-spot-top">
-          <span class="coach-spot-dot"></span>
-          ${dIco ? `<span class="drill-ico">${dIco}</span>` : ""}
-          <span class="coach-spot-title">${esc(ws.title)}</span>
-          <span class="coach-spot-metric">${esc(ws.metric)} · ${esc(ws.target)}</span>
-          ${barHtml}
-        </div>
-        <div class="coach-spot-advice">${esc(ws.advice)}</div>
-      </div>
-      <div class="coach-drills">${drills}</div>
-    </div>`;
-  }).join("");
-
-  const tr = r.trends || [];
-  const expanded = Boolean(state.coachTrendsExpanded);
-  $("coach-body").classList.toggle("trends-expanded", expanded);
-  const expBtn = $("btn-trends-expand");
-  if (expBtn) expBtn.textContent = expanded ? "⤡ Collapse" : "⤢ Expand";
-
-  const sparks = [
-    ["ADR", r.adr.toFixed(1), (t) => t.adr, (v) => v.toFixed(1), "#e0922f", false],
-    ["Counter-Strafe %", `${r.counter_strafe_pct.toFixed(0)}%`, (t) => t.counter_strafe_pct, (v) => `${v.toFixed(0)}%`, "#6ec884", false],
-    ["HS %", `${r.hs_pct.toFixed(0)}%`, (t) => t.hs_pct, (v) => `${v.toFixed(0)}%`, "#6aa9e8", false],
-    ["Pre-aim error (°)", r.avg_crosshair_err_deg != null ? `${r.avg_crosshair_err_deg.toFixed(1)}°` : "—", (t) => t.crosshair_err_deg, (v) => `${v.toFixed(1)}°`, "#f09595", true],
-  ];
-  if (expanded) {
-    sparks.push(
-      ["Score", r.local_score.toFixed(2), (t) => t.rating, (v) => v.toFixed(2), "#F59E0B", false],
-      ["Time-to-Damage", r.avg_ttd_ms != null ? `${Math.round(r.avg_ttd_ms)}ms` : "—", (t) => t.ttd_ms, (v) => `${Math.round(v)}ms`, "#c084fc", true],
-    );
-  }
-  $("coach-trends").innerHTML = sparks.map(([lbl, val, getter, fmtFn, col, inv]) => {
-    const sp = buildSparklinePlot(tr, getter, fmtFn, col, inv, lbl);
-    const mm = sp.min != null
-      ? `<span class="spark-minmax">min ${esc(fmtFn(sp.min))} · avg ${esc(fmtFn(sp.avg))} · max ${esc(fmtFn(sp.max))}</span>`
-      : "";
-    return `<div class="spark-card"><div class="spark-top"><span class="spark-label">${esc(lbl)}</span><span class="spark-stats">${mm}<span class="spark-val">${esc(val)}</span></span></div>${sp.html}</div>`;
-  }).join("");
-
-  const pitchHint = r.avg_crosshair_pitch_deg == null ? "" :
-    r.avg_crosshair_pitch_deg < -1.5 ? ` · aim low (${r.avg_crosshair_pitch_deg.toFixed(1)}°)` :
-      r.avg_crosshair_pitch_deg > 1.5 ? ` · aim high (+${r.avg_crosshair_pitch_deg.toFixed(1)}°)` : " · head level";
-
-  $("coach-breakdowns").innerHTML = `
-    <div>
-      <div class="spark-top"><span class="spark-label">Hit areas (burst ${r.burst_acc_pct.toFixed(0)}% · Spray ${r.spray_acc_pct.toFixed(0)}%)</span><span class="spark-val">${esc(pitchHint.replace(/^ · /, ""))}</span></div>
-      <div class="coach-hit-bar">
-        <span class="hit-head" style="width:${r.hit_head_pct}%" title="Head ${r.hit_head_pct}%"></span>
-        <span class="hit-chest" style="width:${r.hit_chest_pct}%" title="Chest ${r.hit_chest_pct}%"></span>
-        <span class="hit-stomach" style="width:${r.hit_stomach_pct}%" title="Stomach ${r.hit_stomach_pct}%"></span>
-        <span class="hit-limb" style="width:${r.hit_limb_pct}%" title="Limbs ${r.hit_limb_pct}%"></span>
-      </div>
-      <div class="coach-hit-legend">
-        <span>Head ${r.hit_head_pct.toFixed(0)}%</span>
-        <span>Chest ${r.hit_chest_pct.toFixed(0)}%</span>
-        <span>Stomach ${r.hit_stomach_pct.toFixed(0)}%</span>
-        <span>Limbs ${r.hit_limb_pct.toFixed(0)}%</span>
-      </div>
-    </div>
-    <div class="coach-ranges">
-      ${(r.ranges || []).map((rg) => `<div class="range-box"><span class="spark-label">${esc(rg.band)}</span><strong>${rg.kd.toFixed(2)} K/D</strong><span class="meta-text">${rg.kills}K / ${rg.deaths}D · ${rg.damage} dmg</span></div>`).join("")}
-    </div>`;
-
-  if (typeof renderCoachViews === "function") renderCoachViews(r);
-  else renderCoachDetailTable();
+  $("sel-coach-map").innerHTML = `<option value="__all__">All maps</option>` +
+    (data.available_maps || []).map((m) => `<option value="${esc(m.map)}">${esc(m.label)} (${m.matches})</option>`).join("");
+  $("sel-coach-map").value = data.map_filter || "__all__";
+  renderPage();
 }
 
 function sortCoachRows(rows, col, dir) {
@@ -543,132 +301,276 @@ function sortCoachRows(rows, col, dir) {
   return rows.slice().sort((a, b) => {
     const va = a[col], vb = b[col];
     if (typeof va === "string" || typeof vb === "string") return String(va || "").localeCompare(String(vb || "")) * mult;
-    return ((Number(va ?? -Infinity)) - (Number(vb ?? -Infinity))) * mult;
+    return (Number(va ?? -Infinity) - Number(vb ?? -Infinity)) * mult;
   });
 }
 
-function coachSortHeader(cols) {
-  const sort = state.coachSort || { tab: "", col: "", dir: "desc" };
-  return `<tr>${cols.map(([key, label, num]) => {
-    if (!key) return `<th${num ? ` class="num"` : ""}>${esc(label)}</th>`;
-    const active = sort.tab === state.coachSubtab && sort.col === key;
-    const ind = active ? (sort.dir === "asc" ? " ▴" : " ▾") : "";
-    return `<th class="sortable${num ? " num" : ""}${active ? " sort-on" : ""}" data-coach-sort="${esc(key)}">${esc(label)}<span class="sort-ind">${ind}</span></th>`;
-  }).join("")}</tr>`;
+/** A header cell that sorts when clicked or activated with the keyboard. */
+function sortTh(attr, sort, [key, label, isNum, title]) {
+  const cls = [isNum && "num", sort.col === key && "sort-on"].filter(Boolean).join(" ");
+  if (!key) return `<th class="${cls}">${esc(label)}</th>`;
+  const aria = sort.col === key ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : "";
+  return `<th class="${cls}"${aria}><button class="th-sort" type="button" data-${attr}="${esc(key)}"${title ? ` title="${esc(title)}"` : ""}>${esc(label)}${sort.col === key ? (sort.dir === "asc" ? " ▴" : " ▾") : ""}</button></th>`;
 }
 
-function inlineBarStyle(val, max, color = "rgba(245, 158, 11, 0.14)") {
+/** Number with a thin bar under it. */
+function barCell(text, val, max) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (val / max) * 100)) : 0;
-  return `style="background:linear-gradient(90deg, ${color} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)"`;
+  return `<td class="num cell-bar">${text}<span class="bar"><i style="width:${pct.toFixed(0)}%"></i></span></td>`;
 }
 
-function renderCoachDetailTable() {
-  const r = state.coachData?.report;
-  const head = $("coach-detail-head");
-  const body = $("coach-detail-body");
-  if (!head || !body) {
-    if (r && typeof renderCoachViews === "function") renderCoachViews(r);
-    return;
-  }
-  const tblWrap = $("coach-table-wrap");
-  const sprayWrap = $("coach-spray-wrap");
-  const extraWrap = $("coach-extra-wrap");
-  if (!r) {
-    head.innerHTML = ""; body.innerHTML = "";
-    if (sprayWrap) sprayWrap.innerHTML = "";
-    if (extraWrap) extraWrap.innerHTML = "";
-    return;
-  }
+/* ==================== OVERVIEW ==================== */
+const KPIS = [
+  ["score", "Score", (r) => num(r.local_score, 2), (r) => r.local_score],
+  ["kd", "K/D", (r) => num(r.kd, 2), (r) => r.kd],
+  ["adr", "Damage/round", (r) => num(r.adr, 0), (r) => r.adr],
+  ["kast", "KAST", (r) => num(r.kast_pct, 0, "%"), (r) => r.kast_pct],
+  ["hs", "Headshots", (r) => num(r.hs_pct, 0, "%"), (r) => r.hs_pct],
+  ["strafe", "Stopped to shoot", (r) => num(r.counter_strafe_pct, 0, "%"), (r) => r.counter_strafe_pct],
+  ["ttd", "Time to damage", (r) => num(r.avg_ttd_ms, 0, " ms"), (r) => r.avg_ttd_ms],
+  ["preaim", "Pre-aim error", (r) => num(r.avg_crosshair_err_deg, 1, "°"), (r) => r.avg_crosshair_err_deg],
+];
 
-  const isSpray = state.coachSubtab === "spray";
-  const isExtra = ["sides", "trades", "discipline", "utility", "benchmarks", "heatmaps"].includes(state.coachSubtab);
-  if (tblWrap) tblWrap.classList.toggle("hidden", isSpray || isExtra);
-  if (sprayWrap) sprayWrap.classList.toggle("hidden", !isSpray);
-  if (extraWrap) extraWrap.classList.toggle("hidden", !isExtra);
-  if (isSpray) {
-    renderCoachSpray();
-    return;
-  }
-  if (isExtra && typeof renderCoachExtraTab === "function") {
-    renderCoachExtraTab(state.coachSubtab, r, extraWrap);
-    return;
-  }
+function kpiNote(key, value) {
+  if (value == null || !Number.isFinite(value)) return "";
+  return { ok: `<span class="good">Strong</span>`, err: `<span class="bad">Needs work</span>` }[COACH_METRIC_DOCS[key].classify(value)] || `<span class="meta-text">Average</span>`;
+}
 
-  const sort = state.coachSort && state.coachSort.tab === state.coachSubtab ? state.coachSort : { col: "", dir: "desc" };
+function renderOverview(r) {
+  const data = state.coachData;
+  const day = (ts) => new Date(ts * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const span = data.first_played_at ? `, ${day(data.first_played_at)} to ${day(data.last_played_at)}` : "";
+  const total = data.range_total > r.match_count ? ` of ${data.range_total}` : "";
+  $("coach-meta").textContent = `${r.match_count}${total} ${r.match_count === 1 ? "match" : "matches"}, ${r.rounds_played} rounds${span}`;
 
-  if (state.coachSubtab === "maps") {
-    head.innerHTML = coachSortHeader([
-      ["map_display", "Map", false], ["matches", "Matches", true], ["win_pct", "Win%", true],
-      ["rating", "Score", true], ["adr", "ADR", true], ["kast_pct", "KAST", true],
-      ["opening_wr", "Opening", true], ["", "Workshop", false],
-    ]);
-    const list = sortCoachRows(r.maps || [], sort.col, sort.dir);
-    body.innerHTML = list.map((m) => `<tr>
-      <td><strong>${esc(m.map_display)}</strong></td>
-      <td class="mono num">${m.matches}</td>
-      <td class="mono num cell-bar" ${inlineBarStyle(m.win_pct, 100, "rgba(16, 185, 129, 0.13)")}>${m.win_pct.toFixed(0)}%</td>
-      <td class="mono num">${m.rating.toFixed(2)}</td>
-      <td class="mono num">${m.adr.toFixed(1)}</td>
-      <td class="mono num">${m.kast_pct.toFixed(0)}%</td>
-      <td class="mono num">${m.opening_wr.toFixed(0)}%</td>
-      <td><a class="ext-link" href="#" data-open-url="${esc(m.workshop_url)}">Lineups ↗</a></td>
-    </tr>`).join("");
-    return;
-  }
+  const s = data.latest_session;
+  $("home-session-strip").textContent = s?.matches
+    ? `Last session: ${s.wins} won, ${s.losses} lost, score ${num(s.avg_rating, 2)}.${s.best_map ? ` Best map: ${s.best_map}.` : ""}`
+    : "";
 
-  if (state.coachSubtab === "matches") {
-    head.innerHTML = coachSortHeader([
-      ["map", "Map", false], ["won", "Result", false], ["kills", "K/D/A", true],
-      ["rating", "Score", true], ["adr", "ADR", true], ["kast_pct", "KAST", true],
-      ["hs_pct", "HS%", true], ["counter_strafe_pct", "Strafe%", true],
-      ["ttd_ms", "TTD", true], ["crosshair_err_deg", "Pre-aim", true],
-    ]);
-    const base = (r.trends || []).slice().reverse();
-    const list = sortCoachRows(base, sort.col, sort.dir);
-    body.innerHTML = list.map((t) => `<tr>
-      <td><strong>${esc(t.map)}</strong></td>
-      <td class="${t.won ? "coach-won" : "coach-lost"}">${t.won ? "W" : "L"}</td>
-      <td class="mono num">${t.kills}/${t.deaths}/${t.assists}</td>
-      <td class="mono num">${t.rating.toFixed(2)}</td>
-      <td class="mono num">${t.adr.toFixed(1)}</td>
-      <td class="mono num">${t.kast_pct.toFixed(0)}%</td>
-      <td class="mono num cell-bar" ${inlineBarStyle(t.hs_pct, 100, "rgba(56, 189, 248, 0.13)")}>${t.hs_pct.toFixed(0)}%</td>
-      <td class="mono num">${t.counter_strafe_pct.toFixed(0)}%</td>
-      <td class="mono num">${t.ttd_ms != null ? `${Math.round(t.ttd_ms)}ms` : "—"}</td>
-      <td class="mono num">${t.crosshair_err_deg != null ? `${t.crosshair_err_deg.toFixed(1)}°` : "—"}</td>
-    </tr>`).join("");
-    return;
-  }
+  const stale = data.reread_count || 0;
+  $("reread-notice").classList.toggle("hidden", !stale || rereadDone());
+  $("reread-text").textContent = `${plural(stale, "match", "matches")} added with an older version ${stale === 1 ? "is" : "are"} missing newer details, such as how each round ended.`;
 
-  head.innerHTML = coachSortHeader([
-    ["weapon", "Weapon", false], ["kills", "Kills", true], ["shots", "Shots", true],
-    ["accuracy_pct", "Acc%", true], ["hs_pct", "HS%", true], ["spray_acc_pct", "Spray%", true],
-    ["counter_strafe_pct", "Strafe%", true],
-  ]);
-  const weapons = sortCoachRows(r.weapons || [], sort.col, sort.dir);
-  const maxKills = Math.max(1, ...weapons.map((w) => w.kills || 0));
-  body.innerHTML = weapons.map((w) => {
-    const hasSpray = Array.isArray(w.spray_pattern) && w.spray_pattern.length > 0;
-    const wIco = typeof csWeaponIcon === "function" ? csWeaponIcon(w.weapon) : "";
-    const wName = typeof csWeaponName === "function" ? csWeaponName(w.weapon) : w.weapon;
-    return `<tr${hasSpray ? ` class="spray-wpn-row" data-jump-spray="${esc(w.weapon)}" title="Click to inspect ${esc(wName)} spray pattern"` : ""}>
-    <td><span class="wpn-chip mono">${wIco}<strong>${esc(wName)}</strong></span></td>
-    <td class="mono num cell-bar" ${inlineBarStyle(w.kills, maxKills, "rgba(245, 158, 11, 0.16)")}>${w.kills}</td>
-    <td class="mono num">${w.shots}</td>
-    <td class="mono num cell-bar" ${inlineBarStyle(w.accuracy_pct, 100, "rgba(16, 185, 129, 0.13)")}>${w.accuracy_pct.toFixed(1)}%</td>
-    <td class="mono num cell-bar" ${inlineBarStyle(w.hs_pct, 100, "rgba(56, 189, 248, 0.13)")}>${w.hs_pct.toFixed(0)}%</td>
-    <td class="mono num">${w.spray_acc_pct.toFixed(1)}%</td>
-    <td class="mono num">${w.counter_strafe_pct.toFixed(0)}%</td>
-  </tr>`;
+  _sparkStore.clear();
+  const cards = (r.cards || []).slice().sort((a, b) => a.score - b.score);
+  if (!COACH_METRIC_DOCS[state.coachActiveMetric]) state.coachActiveMetric = cards[0]?.id || "score";
+  $("coach-cards").innerHTML = cards.map((c) => {
+    const change = c.delta ? `<span class="${c.delta > 0 ? "good" : "bad"}" title="Compared with your matches before">${c.delta > 0 ? "Up" : "Down"} ${Math.abs(c.delta)}</span>` : "";
+    return `<button class="row-btn" type="button" data-metric="${esc(c.id)}"><b>${esc(c.label)}</b><span class="val">${c.score}</span><span class="bar"><i style="width:${c.score}%"></i></span><span class="note">${change}</span><small>${facts(skillFact(c))}</small></button>`;
   }).join("");
-  body.querySelectorAll("[data-jump-spray]").forEach((trEl) => {
-    trEl.addEventListener("click", () => {
-      state.coachSprayWeapon = trEl.dataset.jumpSpray;
-      state.coachSubtab = "spray";
-      document.querySelectorAll(".coach-subtab").forEach((el) => el.classList.toggle("active", el.dataset.subtab === "spray"));
-      renderCoachDetailTable();
-    });
-  });
+  $("coach-kpis").innerHTML = KPIS.map(([key, label, text, raw]) => `<button class="row-btn plain" type="button" data-metric="${key}"><b>${label}</b><span class="val">${text(r)}</span><span class="note">${kpiNote(key, raw(r))}</span></button>`).join("");
+
+  renderSpots(r);
+  renderMetricDetail();
+  const tr = r.trends || [];
+  renderRecentMatches(tr.slice(-5).reverse());
 }
 
+// After one full read, whatever is left really ended that way (a surrender), so stop asking.
+function rereadDone() {
+  try { return localStorage.getItem("rereadDone2") === "1"; } catch { return false; }
+}
 
+/** The host's short fact in full words: "59%" alone says nothing. */
+const SKILL_FACTS = {
+  aim: ["% HS", "% headshots"], movement: ["%", "% of shots fired standing still"], spray: ["%", "% of bullets hit, from the fourth on"],
+  opening: ["% WR", "% of opening duels won"], teamplay: ["% KAST", "% of rounds with a kill, assist, survival or trade"], utility: [" dmg/24r", " grenade damage per 24 rounds"],
+};
+function skillFact(c) {
+  const text = String(c.primary || ""), [short, full] = SKILL_FACTS[c.id] || [];
+  return short && text.endsWith(short) ? text.slice(0, -short.length) + full : text;
+}
+
+const SPOTS_SHOWN = 3;
+/** The biggest problems first, each with what to do about it. */
+function renderSpots(r) {
+  const rank = { critical: 0, warn: 1 };
+  const spots = (r.weak_spots || []).slice().sort((a, b) => (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2));
+  const [first, ...rest] = spots;
+  const art = mapArtFileForMap((r.trends || []).at(-1)?.map) || "maps/de_mirage.webp";
+  const own = OWN_PRACTICE[first?.id];
+  $("coach-lesson").innerHTML = `<div class="match-hero lesson"><div class="art" style="background-image:url('${esc(art)}')"></div><div>
+    <p class="meta-text">${first ? "Work on this next" : "Nothing big to fix"}</p><h1>${first ? esc(first.title) : "Keep playing like this"}</h1>
+    ${first ? `<p>${esc(first.advice)}</p><p class="lesson-goal">Now ${facts(first.metric)}, goal ${facts(first.target)}</p>
+    <div class="bar-group">${own ? `<button class="btn btn-primary" type="button" data-practice="${own[0]}">${own[1]}</button>` : ""}${drillLinks(first)}</div>` : ""}</div></div>`;
+  const shown = state.showAllSpots ? rest : rest.slice(0, SPOTS_SHOWN);
+  const more = $("btn-more-spots");
+  $("more-spots-part").classList.toggle("hidden", !rest.length);
+  more.classList.toggle("hidden", rest.length <= SPOTS_SHOWN);
+  more.textContent = state.showAllSpots ? "Show fewer" : `Show all ${rest.length}`;
+  $("coach-weak-spots").innerHTML = shown.map((w) => spotHtml(w)).join("");
+}
+
+/** Links to practice maps and videos for one weak spot. */
+function drillLinks(w) {
+  return (w.drills || []).map((d) => `<a href="#" data-open-url="${esc(d.url)}" title="${esc(`${d.name}. ${d.focus}`)}">${esc(String(d.name || "").replace(/\s*\([^)]*\)/g, "").split(/\s+[—–-]\s+/)[0])}</a>`).join("");
+}
+
+/** Weak spots the Mechanics page can train itself: id to practice mode and its name. */
+const OWN_PRACTICE = {
+  counter_strafe: ["strafe", "Stopping practice"],
+  spray_control: ["practice", "Spray practice"],
+  ttd: ["duel", "Duel practice"],
+  duel_conversion: ["duel", "Duel practice"],
+};
+
+function startPractice(mode) {
+  state.coachSprayMode = mode;
+  switchTab("mechanics");
+}
+
+function spotHtml(w) {
+  const own = OWN_PRACTICE[w.id];
+  const cls = w.severity === "critical" ? "bad" : w.severity === "warn" ? "warn" : "";
+  return `<div class="spot">
+    <div class="spot-top"><span class="spot-title">${esc(w.title)}</span><span class="spot-num"><span class="${cls}">${facts(w.metric)}</span> <span class="meta-text">goal ${facts(w.target)}</span></span></div>
+    <div>${esc(w.advice)}</div>
+    ${own || (w.drills || []).length ? `<div class="spot-drills"><span class="meta-text">Practice</span>${own ? `<button class="link-btn own" type="button" data-practice="${own[0]}">${own[1]} here</button>` : ""}${drillLinks(w)}</div>` : ""}
+  </div>`;
+}
+
+function toggleMetric(key) {
+  state.coachActiveMetric = key;
+  hideSparkTooltip();
+  renderMetricDetail();
+}
+
+/** What the picked number means, how it went lately, and how to improve it. */
+function renderMetricDetail() {
+  const el = $("coach-metric-detail");
+  const key = state.coachActiveMetric;
+  const r = state.coachData?.report;
+  const doc = COACH_METRIC_DOCS[key];
+  document.querySelectorAll("[data-metric]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.metric === key)));
+  if (!doc || !r) { el.innerHTML = ""; return; }
+  const name = (r.cards || []).find((c) => c.id === key)?.label || KPIS.find((k) => k[0] === key)?.[1] || doc.title;
+  el.innerHTML = `<h2>${esc(name)}</h2><p>${esc(doc.def)}</p><p class="meta-text">${esc(doc.scale)}</p>
+    <h3 class="sub-head">${esc(doc.matchLabel || "Match by match")}</h3>${buildSparklinePlot(r.trends || [], doc.getVal, doc.fmt, Boolean(doc.invert), doc.matchLabel || doc.title)}
+    <h3 class="sub-head">How to improve</h3><ul>${doc.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    ${doc.formula ? `<p class="formula">Formula: ${esc(doc.formula)}</p>` : ""}`;
+}
+
+/* ==================== MATCHES ==================== */
+function mapArtFileForMap(label) {
+  const clean = String(label || "").trim().toLowerCase().replace(/\s+/g, "").replace("dustii", "dust2");
+  const key = [clean, `de_${clean}`, `cs_${clean}`].find((k) => CS2_RADARS[k]);
+  return key ? `maps/${key}.webp` : null;
+}
+
+/** Best round of each match, from the kills on the radar: match id to kill count. */
+function bestRounds(points) {
+  const rounds = new Map(), best = new Map();
+  for (const p of points || []) {
+    if (p.k !== "k" || !p.mid || !p.r) continue;
+    const id = `${p.mid}:${p.r}`;
+    const n = (rounds.get(id) || 0) + 1;
+    rounds.set(id, n);
+    if (n > (best.get(p.mid) || 0)) best.set(p.mid, n);
+  }
+  return best;
+}
+
+/** The last matches on Home: map art behind the row, result on the left edge. */
+function renderRecentMatches(rows) {
+  const roles = state.coachData.match_roles || {};
+  $("recent-matches").innerHTML = rows.map((t) => {
+    const art = mapArtFileForMap(t.map);
+    const role = roles[t.match_id]?.label;
+    const stat = (value, label) => `<span><b>${value}</b> ${label}</span>`;
+    return `<button class="recent" type="button" data-open-match="${esc(t.match_id)}"><span class="map-thumb"${art ? ` style="background-image:url('${esc(art)}')"` : ""}></span>
+      <span class="recent-top"><span class="recent-map">${esc(t.map)}</span><span class="${t.won ? "good" : "bad"}">${t.won ? "Won" : "Lost"}</span><span class="meta-text">${esc(fmtShortMatchDate(t.played_at_utc))}${role ? `, ${esc(role)}` : ""}</span></span>
+      <span class="recent-stats">${stat(`${t.kills}/${t.deaths}/${t.assists}`, "K/D/A")}${stat(num(t.rating, 2), "score")}${stat(num(t.adr, 0), "damage per round")}</span>
+    </button>`;
+  }).join("");
+}
+
+const MATCH_COLS = [
+  ["map", "Map"], ["won", "Result"], ["kills", "K / D / A", true], ["rating", "Score", true], ["adr", "Damage/round", true], ["kast_pct", "KAST", true],
+  ["hs_pct", "Headshots", true], ["counter_strafe_pct", "Stopped", true, "How often you had stopped when you fired"],
+  ["ttd_ms", "Time to dmg", true], ["crosshair_err_deg", "Pre-aim", true],
+];
+
+function renderMatchTable(table, rows) {
+  const best = bestRounds(state.coachData.report.heatmap_points);
+  const roles = state.coachData.match_roles || {};
+  table.innerHTML = `<thead><tr>${MATCH_COLS.map((c) => sortTh("match-sort", state.matchSort, c)).join("")}<th>Best round</th></tr></thead>
+    <tbody>${rows.map((t) => {
+      const art = mapArtFileForMap(t.map);
+      const k = best.get(t.match_id) || 0;
+      const role = roles[t.match_id]?.label;
+      return `<tr class="is-link" tabindex="0" data-open-match="${esc(t.match_id)}" aria-label="Open the report for ${esc(t.map)}, ${esc(fmtShortMatchDate(t.played_at_utc))}">
+        <td><span class="map-cell"><span class="map-thumb"${art ? ` style="background-image:url('${esc(art)}')"` : ""}></span><span><b>${esc(t.map)}</b><span class="cell-sub">${esc(fmtShortMatchDate(t.played_at_utc))}</span></span></span></td>
+        <td><span class="result ${t.won ? "good" : "bad"}">${t.won ? "Won" : "Lost"}</span>${role ? `<span class="cell-sub">${esc(role)}</span>` : ""}</td>
+        <td class="num">${t.kills} / ${t.deaths} / ${t.assists}</td>
+        <td class="num"><strong>${num(t.rating, 2)}</strong></td>
+        <td class="num">${num(t.adr)}</td>
+        <td class="num">${num(t.kast_pct, 0, "%")}</td>
+        <td class="num">${num(t.hs_pct, 0, "%")}</td><td class="num">${num(t.counter_strafe_pct, 0, "%")}</td><td class="num">${num(t.ttd_ms, 0, " ms")}</td><td class="num">${num(t.crosshair_err_deg, 1, "°")}</td>
+        <td>${k >= 5 ? `<span class="warn">Ace</span>` : k >= 3 ? `${k} kills` : ""}</td>
+      </tr>`;
+    }).join("")}</tbody>`;
+}
+
+function renderMatchesPage(r) {
+  const rows = (r.trends || []).slice().reverse();
+  if (!state.openMatchId && rows.length) state.openMatchId = rows[0].match_id;
+  let day = "";
+  $("coach-rail").innerHTML = `<button class="rail-all" type="button" data-all-matches ${state.matchList ? `aria-current="true"` : ""}>All matches</button>` + rows.map((t) => {
+    const when = fmtShortMatchDate(t.played_at_utc), head = when !== day ? `<h2>${esc(when)}</h2>` : "", art = mapArtFileForMap(t.map);
+    day = when;
+    return `${head}<button class="rail-item" type="button" data-open-match="${esc(t.match_id)}" ${!state.matchList && t.match_id === state.openMatchId ? `aria-current="true"` : ""}>
+      <span class="thumb"${art ? ` style="background-image:url('${esc(art)}')"` : ""}></span><b>${esc(t.map)}</b><span class="res ${t.won ? "" : "lost"}">${t.won ? "Won" : "Lost"}</span><small>${plural(t.kills, "kill")}, score ${num(t.rating, 2)}</small></button>`;
+  }).join("");
+  $("all-matches").classList.toggle("hidden", !state.matchList);
+  $("match-report").classList.toggle("hidden", state.matchList);
+  if (!state.matchList) { loadMatchReport(); return; }
+  setLookMap("");
+  const won = rows.filter((t) => t.won).length;
+  $("matches-sub").textContent = `${won} won, ${rows.length - won} lost. Pick a match to see what happened.`;
+  renderMatchTable($("overview-matches-table"), sortCoachRows(rows, state.matchSort.col, state.matchSort.dir));
+}
+
+/* ==================== AIM ==================== */
+function renderMechanicsView(r) {
+  renderCoachSpray();
+  if (r) renderMechanicsStats(r);
+}
+
+function renderMechanicsStats(r) {
+  const cols = [
+    ["weapon", "Weapon"], ["kills", "Kills", true], ["shots", "Shots", true], ["accuracy_pct", "Accuracy", true],
+    ["hs_pct", "Headshots", true], ["spray_acc_pct", "Spray", true, "Accuracy from bullet 4 on"], ["counter_strafe_pct", "Stopped", true, "How often you had stopped when you fired"],
+  ];
+  $("mech-weapons-head").innerHTML = `<tr>${cols.map((c) => sortTh("wpn-sort", state.weaponSort, c)).join("")}</tr>`;
+  const weapons = sortCoachRows(r.weapons || [], state.weaponSort.col, state.weaponSort.dir);
+  const maxKills = Math.max(1, ...weapons.map((w) => w.kills || 0));
+  $("mech-weapons-body").innerHTML = weapons.map((w) => {
+    const spray = Array.isArray(w.spray_pattern) && w.spray_pattern.length > 0;
+    return `<tr${spray ? ` class="row-pick" tabindex="0" data-jump-spray="${esc(w.weapon)}"` : ""}>
+      <td><span class="wpn-chip">${csWeaponIcon(w.weapon)}<strong>${esc(csWeaponName(w.weapon))}</strong></span></td>
+      ${barCell(w.kills, w.kills, maxKills)}
+      <td class="num">${w.shots}</td>
+      ${barCell(num(w.accuracy_pct, 1, "%"), w.accuracy_pct, 60)}
+      ${barCell(num(w.hs_pct, 0, "%"), w.hs_pct, 100)}
+      <td class="num">${num(w.spray_acc_pct, 1, "%")}</td>
+      <td class="num">${num(w.counter_strafe_pct, 0, "%")}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="7" class="meta-text">No weapon data in these matches.</td></tr>`;
+  $("mech-weapons-body").querySelectorAll("[data-jump-spray]").forEach((tr) => tr.addEventListener("click", () => {
+    state.coachSprayWeapon = tr.dataset.jumpSpray;
+    state.coachSprayMode = "analysis";
+    renderCoachSpray();
+    $("main-scroll").scrollTo({ top: 0, behavior: "smooth" });
+  }));
+
+  const pitch = r.avg_crosshair_pitch_deg;
+  const parts = [["Head", r.hit_head_pct], ["Chest", r.hit_chest_pct], ["Stomach", r.hit_stomach_pct], ["Arms and legs", r.hit_limb_pct]];
+  $("coach-breakdowns").innerHTML = `
+    <div class="hit-bar" role="img" aria-label="${parts.map(([l, v]) => `${l} ${num(v)}%`).join(", ")}">${parts.map(([, v]) => `<i style="flex:${Math.max(0, v || 0)}"></i>`).join("")}</div>
+    <div class="hit-key">${parts.map(([l, v]) => `<span>${l} <b>${num(v, 0, "%")}</b></span>`).join("")}</div>
+    ${pitch != null && Math.abs(pitch) > 1.5 ? `<p class="warn">You usually aim ${Math.abs(pitch).toFixed(1)}° too ${pitch < 0 ? "low" : "high"}.</p>` : ""}
+    <table class="hl-table"><thead><tr><th>Distance</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th></tr></thead>
+      <tbody>${(r.ranges || []).map((g) => `<tr><td>${esc(g.band)}</td><td class="num">${g.kills}</td><td class="num">${g.deaths}</td><td class="num"><strong class="${g.kd >= 1.15 ? "good" : g.kd < 0.85 ? "bad" : ""}">${num(g.kd, 2)}</strong></td></tr>`).join("")}</tbody></table>`;
+  renderCoachBenchmarks(r, $("mech-benchmarks-wrap"));
+}

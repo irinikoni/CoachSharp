@@ -233,7 +233,7 @@ public sealed class GsiBuyAndDeathTests
         """);
 
         Assert.NotNull(death);
-        Assert.Equal(6, death!.Round);
+        Assert.Equal(7, death!.Round); // CS2 counts live rounds from 0
         Assert.Equal("T", death.Team);
         Assert.Equal(1, death.Kills);
         Assert.Equal(108, death.Damage);

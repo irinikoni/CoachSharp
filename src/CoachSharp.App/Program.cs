@@ -50,7 +50,7 @@ internal static class Program
                 return 0;
             }
 
-            using var win = new CoachCompanionWindow(initialAction: cliAction);
+            using var win = new CoachCompanionWindow(initialAction: cliAction, startInTray: cliAction == null && args.Contains("--background"));
             return win.Run();
         }
         finally

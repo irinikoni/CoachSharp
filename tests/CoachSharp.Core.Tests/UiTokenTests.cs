@@ -25,4 +25,20 @@ public sealed class UiTokenTests
         Assert.NotEmpty(used);
         Assert.Empty(used.Except(defined));
     }
+
+    /// <summary>The practice links on weak spots go by id, so a renamed id would silently drop its link.</summary>
+    [Fact]
+    public void EveryPracticeLink_BelongsToARealWeakSpot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CoachSharp.slnx"))) dir = dir.Parent;
+        if (dir == null) return; // running outside the repo
+
+        var ui = File.ReadAllText(Path.Combine(dir.FullName, "src", "CoachSharp.App", "wwwroot", "js", "coach.js"));
+        var engine = File.ReadAllText(Path.Combine(dir.FullName, "src", "CoachSharp.Core", "Demos", "CoachingEngine.cs"));
+        var ids = Regex.Matches(Regex.Match(ui, @"OWN_PRACTICE = \{(.*?)\};", RegexOptions.Singleline).Groups[1].Value, @"(\w+): \[").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.NotEmpty(ids);
+        Assert.All(ids, id => Assert.Contains($"\"{id}\"", engine));
+    }
 }
